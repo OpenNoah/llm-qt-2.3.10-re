@@ -33,6 +33,16 @@
 #define QT_NO_DRAGANDDROP
 #define QT_NO_UNICODETABLES
 #define QT_NO_IMAGE_TEXT
+/* np1501 round 1c evidence:
+ * QT_NO_COLORNAMES — vendor qt_get_rgb_val is 8B (the #else `return
+ * RGB_INVALID` stub), no rgbTbl/rgb_cmp symbols, and ZERO X11 color-name
+ * strings (aliceblue...) in vendor .rodata.
+ * QT_NO_IMAGEIO_PPM — vendor has no read_pbm_image/write_pbm_image/
+ * read_pbm_int symbols and qt_init_image_handlers is 284B smaller (the six
+ * PBM/PGM/PPM defineIOHandler registrations removed). Both gates span
+ * declarations+registrations+definitions in vanilla qimage.cpp/qcolor_p.cpp. */
+#define QT_NO_COLORNAMES
+#define QT_NO_IMAGEIO_PPM
 #define QT_NO_STYLE_MOTIF
 #define QT_NO_STYLE_PLATINUM
 #define QT_NO_STYLE_CDE
