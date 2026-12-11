@@ -150,7 +150,7 @@ protected:
     void	updateScrollBars();
     void	updateTableSize();
 
-private:
+protected:   // vendor np1500: was private — QMultiLineEdit IME code reads these
     void	coverCornerSquare( bool );
     void	snapToGrid( bool horizontal, bool vertical );
     virtual void	setHorScrollBar( bool on, bool update = TRUE );
@@ -168,6 +168,8 @@ private:
     void	doAutoScrollBars();
     void	showOrHideScrollBars();
 
+    // vendor np1500: private→protected (QMultiLineEdit::paintCell IME block
+    // reads yOffs; no codegen/layout effect)
     int		nRows;
     int		nCols;
     int		xOffs, yOffs;

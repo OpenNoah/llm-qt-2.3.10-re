@@ -37,6 +37,7 @@
 
 #include "qmultilineedit.h"
 #ifndef QT_NO_MULTILINEEDIT
+#include "qlineedit.h"   // vendor np1500: QLineEdit::CursorLastTopY/BotY
 #include "qpainter.h"
 #include "qscrollbar.h"
 #include "qclipboard.h"
@@ -846,8 +847,28 @@ void QMultiLineEdit::paintCell( QPainter *painter, int row, int )
 #ifndef QT_NO_QWS_IM
 	    if ( !( composeMode() && markX1 != markX2) )
 #endif
-	    p.drawLine( cXPos, cYPos,
-			cXPos, cYPos + fm.height() - 2);
+	    {
+		// vendor np1500: report cursor position changes (global Y)
+		// to the IME daemon; dedup via QLineEdit::CursorLast* statics
+		QPoint cp = cursorPoint();
+		cp.ry() -= yOffs;
+		QPoint gcp = mapToGlobal( cp );
+		int topY = gcp.y();
+		int botY = topY + fm.height();
+		if ( topY != QLineEdit::CursorLastTopY
+		     || botY != QLineEdit::CursorLastBotY ) {
+		    QLineEdit::CursorLastTopY = topY;
+		    QLineEdit::CursorLastBotY = botY;
+		    QByteArray arr;
+		    QDataStream ds( arr, IO_WriteOnly );
+		    ds << QLineEdit::CursorLastTopY << QLineEdit::CursorLastBotY;
+		    QCopChannel::send( "QPE/IME", "cursorPosChanged(int,int)", arr );
+		    qDebug( "##########cursor top Y:%d, cursor bot Y:%d#########\n",
+			    QLineEdit::CursorLastTopY, QLineEdit::CursorLastBotY );
+		}
+		p.drawLine( cXPos, cYPos,
+			    cXPos, cYPos + fm.height() - 2);
+	    }
 	    /* styled?
 	       p.drawLine( cXPos - 2, cYPos + fm.height() - 2,
 	       cXPos + 2, cYPos + fm.height() - 2);
@@ -2324,6 +2345,13 @@ int  QMultiLineEdit::pixelPosToIMPos( const QPoint &p ) const
 */
 void QMultiLineEdit::mousePressEvent( QMouseEvent *e )
 {
+    // vendor np1500: tell the IME daemon this widget takes the mouse now
+    if ( !readOnly && inputMethodEnable ) {
+	QByteArray arr;
+	QDataStream ds( arr, IO_WriteOnly );
+	ds << curInputMethod;
+	QCopChannel::send( "QPE/IME", "showInputMethod(unsigned short)", arr );
+    }
 #ifndef QT_NO_QWS_IM
     if ( composeMode() ) {
 #if defined (_WS_QWS_)

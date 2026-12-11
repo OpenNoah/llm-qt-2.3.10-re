@@ -150,6 +150,10 @@ struct QLineEditPrivate {
 static bool bChooseIME = FALSE;   // vendor np1500: user picked an IM via QCop "chooseIME()"
 static bool inBlinkOn = FALSE;
 
+// vendor np1500: last cursor global-Y pair reported to the IME daemon (paintEvent)
+int QLineEdit::CursorLastTopY = -320;
+int QLineEdit::CursorLastBotY = -320;
+
 #ifndef QT_NO_QWS_IM
 extern QBrush *qt_im_compose_background;
 #endif
@@ -1050,6 +1054,22 @@ void QLineEdit::paintEvent( QPaintEvent *e )
 #endif
 	     d->cursorRepaintRect.intersects( e->rect() ) ) {
 	    p.setPen( colorGroup().text() );
+	    // vendor np1500: report cursor position changes (global Y coords)
+	    // to the IME daemon; dedup via the CursorLast* statics
+	    QPoint vTop( curXPos, curYTop );
+	    QPoint vBot( curXPos, curYBot );
+	    QPoint gTop = mapToGlobal( vTop );
+	    QPoint gBot = mapToGlobal( vBot );
+	    if ( gTop.y() != CursorLastTopY || gBot.y() != CursorLastBotY ) {
+		CursorLastTopY = gTop.y();
+		CursorLastBotY = gBot.y();
+		QByteArray arr;
+		QDataStream ds( arr, IO_WriteOnly );
+		ds << CursorLastTopY << CursorLastBotY;
+		QCopChannel::send( "QPE/IME", "cursorPosChanged(int,int)", arr );
+		qDebug( "##########cursor top Y:%d, cursor bot Y:%d#########\n",
+			CursorLastTopY, CursorLastBotY );
+	    }
 	    p.drawLine( curXPos, curYTop, curXPos, curYBot );
 	    if ( style() != WindowsStyle ) {
 		p.drawLine( curXPos - 2, curYTop, curXPos + 2, curYTop );
@@ -1384,6 +1404,13 @@ bool QLineEdit::composeMode() const
 */
 void QLineEdit::mousePressEvent( QMouseEvent *e )
 {
+    // vendor np1500: tell the IME daemon this widget takes the mouse now
+    if ( !isReadOnly() && inputMethodEnable ) {
+	QByteArray arr;
+	QDataStream ds( arr, IO_WriteOnly );
+	ds << curInputMethod;
+	QCopChannel::send( "QPE/IME", "showInputMethod(unsigned short)", arr );
+    }
 #if defined( _WS_QWS_ ) && !defined( QT_NO_QWS_IM )    
     if ( composeMode() ) {
 	int clickPos = xPosToCursorPos( e->pos().x() ) - d->preeditStart;

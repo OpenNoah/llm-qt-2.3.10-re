@@ -1,7 +1,7 @@
 /****************************************************************************
 ** QGuardedPtrPrivate meta object code from reading C++ file 'allmoc.h'
 **
-** Created: Fri Dec 11 20:21:23 2026
+** Created: Fri Dec 11 20:40:55 2026
 **      by: The Qt MOC ($Id: qt/src/moc/moc.y   2.3.10   edited 2005-01-24 $)
 **
 ** WARNING! All changes made in this file will be lost!

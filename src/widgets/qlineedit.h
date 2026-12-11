@@ -130,6 +130,11 @@ public:
     void		setDefInputMethods( unsigned short, unsigned short );
     void		setInputMethodEnable( bool );
 
+    // vendor np1500: last cursor global-Y pair reported to the IME daemon
+    // (public: QMultiLineEdit::paintCell shares them)
+    static int CursorLastTopY;
+    static int CursorLastBotY;
+
     bool	hasMarkedText() const;
     QString	markedText() const;
 #if defined(Q_INCOMPATIBLE_3_0_ADDONS)
