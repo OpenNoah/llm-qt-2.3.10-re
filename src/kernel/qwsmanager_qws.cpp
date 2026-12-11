@@ -409,12 +409,11 @@ void QWSManager::handleMove()
     dy = 0;
 }
 
-void QWSManager::paintEvent(QPaintEvent *)
+void QWSManager::orgPaintEvent(QPainter &painter)
 {
     if (!managed->isVisible())
 	return;
     QWSDecoration &dec = QApplication::qwsDecoration();
-    QPainter painter(managed);
 
     // Adjust our widget region to contain the window
     // manager decoration instead of the widget itself.
@@ -441,9 +440,15 @@ void QWSManager::paintEvent(QPaintEvent *)
     dec.paint(&painter, managed);
     painter.setClipRegion(dec.region(managed, managed->rect()));
     dec.paintButton(&painter, managed, QWSDecoration::Menu, menuBtn->state());
-    dec.paintButton(&painter, managed, QWSDecoration::Close, closeBtn->state());
     dec.paintButton(&painter, managed, QWSDecoration::Minimize, minimizeBtn->state());
     dec.paintButton(&painter, managed, QWSDecoration::Maximize, maximizeBtn->state());
+}
+
+void QWSManager::paintEvent(QPaintEvent *)
+{
+    QPainter painter(managed);
+    orgPaintEvent(painter);
+    painter.end();
 }
 
 void QWSManager::menu(const QPoint &pos)

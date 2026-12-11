@@ -52,6 +52,8 @@ public:
 		Close=11, Minimize=12, Maximize=13, Normalize=14,
 		Menu=15, LastRegion=Menu, UserDefined = 100 };
 
+    virtual QRect buttonRect(const QWidget *, Region); // np1501 vendor: vtable slot 2 (before region)
+
     virtual QRegion region(const QWidget *, const QRect &rect, Region r=All) = 0;
     virtual void close( QWidget * );
     virtual void minimize( QWidget * );

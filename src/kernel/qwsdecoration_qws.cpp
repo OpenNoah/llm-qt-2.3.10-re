@@ -159,6 +159,11 @@ void QWSDecoration::minimize( QWidget * )
     //    qDebug("No minimize functionality provided");
 }
 
+// np1501 vendor: default button geometry = empty rect
+QRect QWSDecoration::buttonRect(const QWidget *, Region)
+{
+    return QRect();
+}
 
 /*!
   Called when the user clicks in the \c Maximize region.

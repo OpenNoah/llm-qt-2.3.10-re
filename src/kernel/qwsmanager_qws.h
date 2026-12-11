@@ -45,6 +45,7 @@ class QWidget;
 class QPopupMenu;
 class QRegion;
 class QMouseEvent;
+class QPainter;
 class QWSButton;
 class QWSManager;
 
@@ -78,6 +79,7 @@ protected:
     virtual void mouseReleaseEvent(QMouseEvent *);
     virtual void mouseDoubleClickEvent(QMouseEvent *) {}
     virtual void paintEvent(QPaintEvent *);
+    void orgPaintEvent(QPainter &); // np1501 vendor: paintEvent body split out
 
     void menu(const QPoint &);
     void close();
