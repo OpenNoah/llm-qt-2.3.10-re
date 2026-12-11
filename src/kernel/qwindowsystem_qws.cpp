@@ -1560,11 +1560,47 @@ void QWSServer::setDefaultKeyboard( const char *k )
     defaultKeyboard = k;
 }
 
+// np1501 vendor: screen-edge key zones -- pointer events inside the
+// zones are swallowed while the pointer is down
+static bool mouse_down = FALSE;
+
+static const int left_key[7]  = { 0x1035, 0x1036, 0x1037, 0x1038,
+				  0x1039, 0x103a, 0x103b };  // Key_F6 .. Key_F12
+static const int right_key[7] = { 0x103c, 0x103d, 0x103e, 0x103f,
+				  0x1040, 0x1041, 0x1042 };  // Key_F13 .. Key_F19
+static const int down_key[5]  = { 0x1044, 0x1045, 0x1046, 0x1047,
+				  0x1048 };               // Key_F21 .. Key_F25
+
 /*!
   Send a mouse event.
 */
 void QWSServer::sendMouseEvent(const QPoint& pos, int state)
 {
+    if ( state ) {
+	if ( !mouse_down ) {
+	    mouse_down = 1;
+	    int x = pos.x();
+	    int y = pos.y();
+	    if ( (unsigned)(x + 31) < 375 && y >= 0 && y < 277 ) {
+		int key = 0xffff;
+		if ( (unsigned)(x + 31) < 31 )
+		    key = left_key[ y / 40 ];
+		else if ( x < 321 ) {
+		    if ( y >= 241 ) {
+			if ( x < 0 )
+			    x += 63;
+			key = down_key[ x >> 6 ];
+		    }
+		} else
+		    key = right_key[ y / 40 ];
+		if ( key != 0xffff )
+		    return;
+	    }
+	}
+    } else {
+	mouse_down = 0;
+    }
+
     bool block = qwsServer->d->screensaverblockevent(MOUSE, qwsServer->screensaverinterval, state);
 #ifdef EVENT_BLOCK_DEBUG
     qDebug( "sendMouseEvent %d %d %d %s", pos.x(), pos.y(), state, block?"block":"pass");
@@ -1572,8 +1608,8 @@ void QWSServer::sendMouseEvent(const QPoint& pos, int state)
 
     qwsServer->showCursor();
 
-    if ( state )
-	qwsServer->screenSaverWake();
+    // np1501 vendor: wake unconditionally (vanilla: if (state))
+    qwsServer->screenSaverWake();
 
     if ( block )
 	return;
