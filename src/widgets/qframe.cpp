@@ -644,8 +644,13 @@ void QFrame::drawFrame( QPainter *p )
 #ifndef QT_NO_STYLE
 	if ( cstyle == Plain )
 	    qDrawPlainRect( p, r, g.foreground(), lwidth );
-	else
-	    style().drawPanel( p, r.x(), r.y(), r.width(), r.height(), g, cstyle == Sunken, lwidth );
+	else {
+	    // np1501 vendor: custom concentric-rect panel (replaces style().drawPanel)
+	    QColor col( 190, 197, 202 );
+	    p->setPen( col );
+	    for ( int i = 0; i < lwidth; i++ )
+		p->drawRect( r.x()+i, r.y()+i, r.right()-i-(r.x()+i)+1, r.bottom()-i-(r.y()+i)+1 );
+	}
 	break;
 #endif // fall through to Panel if QT_NO_STYLE
 
