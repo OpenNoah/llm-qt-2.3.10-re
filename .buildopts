@@ -1,0 +1,15 @@
+QT_CXXFLAGS_OPT = -DQT_NO_QWS_SNAP -DQT_NO_QWS_VOODOO3 -DQT_NO_QWS_MACH64 -DQT_NO_QWS_MATROX -DQT_NO_QWS_VGA_16 -DQT_NO_QWS_DEPTH_4 -DQT_NO_QWS_DEPTH_8 -DQT_BUILTIN_GIF_READER=1 -DQT_NO_IMAGEIO_MNG -DQT_NO_SM_SUPPORT -DQT_NO_XKB  -I$(QTDIR)/src/3rdparty/libpng -I3rdparty/freetype/src -I3rdparty/freetype/include -I3rdparty/freetype/builds/unix 
+QT_CFLAGS_OPT   =  -I$(QTDIR)/src/3rdparty/libpng -I3rdparty/freetype/src -I3rdparty/freetype/include -I3rdparty/freetype/builds/unix 
+QT_LIBS_OPT	=   -lm -lz -ljpeg 
+QT_MODULE_OBJ      = $(PNG_OBJECTS) \
+	    $(OBJECTS_tools) \
+	    $(OBJECTS_kernel) \
+	    $(OBJECTS_widgets) \
+	    $(OBJECTS_dialogs) \
+	    $(OBJECTS_iconview) \
+	    $(OBJECTS_workspace) \
+	    $(OBJECTS_network) \
+	    $(OBJECTS_canvas) \
+	    $(OBJECTS_table) \
+	    $(OBJECTS_xml) 
+

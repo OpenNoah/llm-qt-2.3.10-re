@@ -1,0 +1,10 @@
+--- include/qiconview.h	2005-02-27 18:07:42.000000000 -0600
++++ include/qiconview.h	2005-04-14 13:03:02.576482448 -0500
+@@ -444,6 +444,7 @@
+     virtual void contentsDropEvent( QDropEvent *e );
+ #endif
+ 
++    void bufferedPaintEvent( QPaintEvent* );
+     virtual void resizeEvent( QResizeEvent* e );
+     virtual void keyPressEvent( QKeyEvent *e );
+     virtual void focusInEvent( QFocusEvent *e );
