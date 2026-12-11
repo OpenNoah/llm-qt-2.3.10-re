@@ -376,7 +376,7 @@ bool QRfbClientCutText::read( QSocket *s )
 QVNCServer::QVNCServer()
     : QServerSocket( 5900, (int) 0, (QObject *) 0 )
 {
-    qDebug( "QVNCServer created" );
+    qDebug( "Np1x00 Remote Server Start!" );
     handleMsg = FALSE;
     client = 0;
     encodingsPending = 0;
@@ -389,7 +389,7 @@ QVNCServer::QVNCServer()
 QVNCServer::QVNCServer( int id )
     : QServerSocket( 5900 + id, (int) 0, (QObject *) 0 )
 {
-    qDebug( "QVNCServer created" );
+    qDebug( "Np1x00 Remote Server Start!" );
     handleMsg = FALSE;
     client = 0;
     encodingsPending = 0;
@@ -441,7 +441,7 @@ void QVNCServer::readClient()
 		char proto[13];
 		client->readBlock( proto, 12 );
 		proto[12] = '\0';
-		qDebug( "Client protocol version %s", proto );
+		// np1501 vendor: removed qDebug("Client protocol version %s")
 		// No authentication
 		Q_UINT32 auth = htonl(1);
 		client->writeBlock( (char *) &auth, sizeof(auth) );
@@ -458,54 +458,30 @@ void QVNCServer::readClient()
 		// Server Init msg
 		QRfbServerInit sim;
 		QRfbPixelFormat &format = sim.format;
-		switch ( qvnc_screen->depth() ) {
-		    case 32:
-			format.bitsPerPixel = 32;
-			format.depth = 32;
-			format.bigEndian = 0;
-			format.trueColor = TRUE;
-			format.redBits = 8;
-			format.greenBits = 8;
-			format.blueBits = 8;
-			format.redShift = 16;
-			format.greenShift = 8;
-			format.blueShift = 0;
-			break;
 
-		    case 16:
-			format.bitsPerPixel = 16;
-			format.depth = 16;
-			format.bigEndian = 0;
-			format.trueColor = TRUE;
-			format.redBits = 5;
-			format.greenBits = 6;
-			format.blueBits = 5;
-			format.redShift = 11;
-			format.greenShift = 5;
-			format.blueShift = 0;
-			break;
-
-		    case 8:
-			format.bitsPerPixel = 8;
-			format.depth = 8;
-			format.bigEndian = 0;
-			format.trueColor = FALSE;
-			format.redBits = 0;
-			format.greenBits = 0;
-			format.blueBits = 0;
-			format.redShift = 0;
-			format.greenShift = 0;
-			format.blueShift = 0;
-			break;
-
-		    default:
-			qDebug( "QVNC cannot drive depth %d", qvnc_screen->depth() );
-			discardClient();
-			return;
+		// np1501 vendor: accept only depths 8/16/32 (bitmask check);
+		// device framebuffer is 16bpp RGB565 - format hardcoded
+		uint dd = (uint)qvnc_screen->depth() - 8;
+		if ( dd > 24 || ((1 << dd) & 0x01000101) == 0 ) {
+		    qDebug( "QVNC cannot drive depth %d", qvnc_screen->depth() );
+		    discardClient();
+		    return;
 		}
+
+		format.bitsPerPixel = 16;
+		format.depth = 16;
+		format.bigEndian = 0;
+		format.trueColor = TRUE;
+		format.redBits = 5;
+		format.greenBits = 6;
+		format.blueBits = 5;
+		format.redShift = 11;
+		format.greenShift = 5;
+		format.blueShift = 0;
+
 		sim.width = qvnc_screen->deviceWidth();
 		sim.height = qvnc_screen->deviceHeight();
-		sim.setName( "Qt/Embedded VNC Server" );
+		sim.setName( "Np1x00 Remote Desktop" );
 		sim.write( client );
 		state = Connected;
 	    }
