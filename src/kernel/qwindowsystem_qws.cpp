@@ -1873,6 +1873,16 @@ void QWSServer::sendKeyEventUnfiltered(int unicode, int keycode, int modifiers, 
     QWSWindow *win = keyboardGrabber ? keyboardGrabber :
 	qwsServer->focusw;
 
+    // np1501 vendor: key releases are delivered only to the window that
+    // received the press -- otherwise swallow (stuck-key guard)
+    static QWSWindow *prewin;
+    if ( isPress ) {
+	if ( win )
+	    prewin = win;
+    } else if ( prewin && win != prewin ) {
+	return;
+    }
+
     event.simpleData.window = win ? win->winId() : 0;
 
     event.simpleData.unicode = 
