@@ -233,7 +233,7 @@ private:
 
 inline bool QPixmap::isNull() const
 {
-    return data->w == 0;
+    return !data || data->w == 0;   // np1501 vendor: null-data-safe (was: data->w == 0)
 }
 
 inline void QPixmap::fill( const QWidget *w, const QPoint &ofs )

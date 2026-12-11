@@ -1711,7 +1711,20 @@ void QIconViewItem::paintItem( QPainter *p, const QColorGroup &cg )
 
 	    }
 	} else {
-	    p->drawPixmap( x() + ( width() - w ) / 2, y(), *( pixmap() ? pixmap() : unknown_icon ) );
+	    // np1501 vendor: NM scaling - replaces the vanilla drawPixmap
+	    if ( !pixmap()->isNull() ) {
+		QImage img = pixmap()->convertToImage();
+		if ( this == view->currentItem() ) {
+		    img = img.smoothScale( nmScale * img.width() / 10,
+					   nmScale * img.height() / 10 );
+		    int iw = img.width();
+		    p->drawImage( x() + ( width() - iw ) / 2, y(),
+				  img, 0, 0, -1, -1 );
+		} else {
+		    p->drawImage( x() + ( width() - w ) / 2, y(), img, 0, 0, -1, -1 );
+		    nmScale = 10;
+		}
+	    }
 	}
 
 	p->save();
