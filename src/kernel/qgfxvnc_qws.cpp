@@ -107,6 +107,8 @@ public:
 
 static QVNCScreen *qvnc_screen = 0;
 
+static uchar g_buffer[512];   // np1501 vendor: hextile tile RGB565 buffer (16*16*2)
+
 static struct {
     int keysym;
     int keycode;
@@ -422,6 +424,9 @@ void QVNCServer::newConnection( int socket )
     wantUpdate = FALSE;
     timer->start( UPDATE_FREQUENCY );
 
+    // np1501 vendor: log client address
+    printf( " ===============  %s  enter =====\n", client->peerAddress().toString().ascii() );
+
     // send protocol version
     char *proto = "RFB 003.003\n";
     client->writeBlock( proto, 12 );
@@ -714,11 +719,14 @@ int QVNCServer::getPixel( uchar **data )
 	b <<= 3;
 	*data += 2;
     } else if ( qvnc_screen->depth() == 32 ) {
-	uint p = *((uint *)*data);
-	r = (p >> 16) & 0xff;
-	g = (p >> 8) & 0xff;
-	b = p & 0xff;
-	*data += 4;
+	// np1501 vendor: ushort RGB565 read (was uint 888 + advance 4)
+	ushort p = *((ushort *)*data);
+	r = (p >> 11) & 0x1f;
+	g = (p >> 5) & 0x3f;
+	b = p & 0x1f;
+	r <<= 3;
+	g <<= 2;
+	b <<= 3;
     } else {
 	r = g = b = 0;
 	qDebug( "QVNCServer: don't support %dbpp display", qvnc_screen->depth() );
@@ -752,15 +760,15 @@ void QVNCServer::sendHextile()
 		    count++;
     }
 
-    char tmp = 0;
-    client->writeBlock( &tmp, 1 ); // msg type
-    client->writeBlock( &tmp, 1 ); // padding
+    // np1501 vendor: single 4-byte message header (was 3 writeBlocks)
+    char hdr4[4];
+    hdr4[0] = 0; // msg type
+    hdr4[1] = 0; // padding
     count = htons( count );
-    client->writeBlock( (char *)&count, 2 );
+    memcpy( hdr4+2, (char *)&count, 2 );
+    client->writeBlock( hdr4, 4 );
 
     if ( qvnc_screen->hdr->dirty ) {
-	int pixelSize = qvnc_screen->depth() / 8;
-	uchar *screendata = new uchar [MAP_TILE_SIZE*MAP_TILE_SIZE*pixelSize];
 	QRfbRect rect;
 	rect.y = 0;
 	rect.h = MAP_TILE_SIZE;
@@ -773,39 +781,42 @@ void QVNCServer::sendHextile()
 		if ( qvnc_screen->hdr->map[y][x] ) {
 		    if ( rect.x + MAP_TILE_SIZE > qvnc_screen->deviceWidth() )
 			rect.w = qvnc_screen->deviceWidth() - rect.x;
-		    rect.write( client );
 
-		    Q_UINT32 encoding = htonl(5);	// hextile encoding
-		    client->writeBlock( (char *)&encoding, 4 );
+		    // np1501 vendor: rect + encoding in one 12-byte write
+		    Q_UINT16 hdr12[6] = { 0 };
+		    Q_UINT16 *hp = hdr12;
+		    hp[0] = htons( rect.x );
+		    hp[1] = htons( rect.y );
+		    hp[2] = htons( rect.w );
+		    hp[3] = htons( rect.h );
+		    hp[4] = 0;
+		    hp[5] = htons( 5 );	// hextile encoding
+		    client->writeBlock( (char *)hdr12, 12 );
 
-		    // grab screen memory
-		    uchar *sptr = screendata;
-		    for ( int i = rect.y; i < rect.y+rect.h; i++ ) {
-			uchar *data = qvnc_screen->base() +
-				    i * qvnc_screen->linestep() +
-				    rect.x * pixelSize;
-			memcpy( sptr, data, MAP_TILE_SIZE * pixelSize );
-			sptr += MAP_TILE_SIZE * pixelSize;
+		    // np1501 vendor: convert tile 32bpp -> RGB565 into g_buffer
+		    // (linestep 1280 + pixelSize 4 hardcoded for this device)
+		    ushort *sptr = (ushort *)g_buffer;
+		    for ( int i = rect.y; i < rect.y + rect.h; i++ ) {
+			uchar *data = qvnc_screen->base() + i * 1280 + rect.x * 4;
+			for ( int j = 0; j < MAP_TILE_SIZE; j++ ) {
+			    uint p = *(uint *)data;
+			    *sptr++ = ((p & 0xf8) >> 3) | ((p & 0xfc00) >> 5)
+				      | ((p & 0xf80000) >> 8);
+			    data += 4;
+			}
 		    }
 
-		    sptr = screendata;
-		    if ( checkFill( screendata, rect.w * rect.h ) ) {
-			// This area is a single color
-			Q_UINT8 subenc = 2; // BackgroundSpecified subencoding
-			client->writeBlock( (char *)&subenc, 1 );
-			int pixel;
-			pixel = getPixel( &sptr );
-			client->writeBlock( (char *)&pixel, pixelFormat.bitsPerPixel/8);
+		    if ( checkFill( g_buffer, rect.w * rect.h ) ) {
+			// np1501 vendor: 3-byte single-color write
+			char buf3[3] = { 0 };
+			buf3[0] = 2; // BackgroundSpecified subencoding
+			memcpy( buf3 + 1, g_buffer, 2 );
+			client->writeBlock( buf3, 3 );
 		    } else {
+			// np1501 vendor: single bulk raw write
 			Q_UINT8 subenc = 1; // Raw subencoding
 			client->writeBlock( (char *)&subenc, 1 );
-			int pixel;
-			for ( int i = rect.y; i < rect.y+rect.h; i++ ) {
-			    for ( int j = 0; j < rect.w; j++ ) {
-				pixel = getPixel( &sptr );
-				client->writeBlock( (char *)&pixel, pixelFormat.bitsPerPixel/8);
-			    }
-			}
+			client->writeBlock( (char *)g_buffer, rect.w * rect.h * 2 );
 		    }
 		}
 		rect.x += MAP_TILE_SIZE;
@@ -818,7 +829,6 @@ void QVNCServer::sendHextile()
 
 	qvnc_screen->hdr->dirty = FALSE;
 	memset( qvnc_screen->hdr->map, 0, MAP_WIDTH*vtiles );
-	delete [] screendata;
     }
 
     QWSDisplay::ungrab();
