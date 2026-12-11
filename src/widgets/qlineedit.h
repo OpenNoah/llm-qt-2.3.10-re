@@ -125,6 +125,11 @@ public:
     void	setEdited( bool );
     bool	edited() const;
 
+    // vendor np1500: input-method (IME) integration hooks
+    unsigned short getCurrentInputMethod();
+    void		setDefInputMethods( unsigned short, unsigned short );
+    void		setInputMethodEnable( bool );
+
     bool	hasMarkedText() const;
     QString	markedText() const;
 #if defined(Q_INCOMPATIBLE_3_0_ADDONS)
@@ -145,9 +150,13 @@ public slots:
 
     void	clear();
 
+    void	qcopReceive( const QCString &, const QByteArray & );
+
 signals:
     void	textChanged( const QString &);
     void	returnPressed();
+    void	received( const QCString &, const QByteArray & );
+    void	signalCursorPosChange();
 
 protected:
     bool	event( QEvent * );
@@ -175,6 +184,7 @@ private slots:
 #ifndef QT_NO_DRAGANDDROP
     void 	doDrag();
 #endif
+    void	slotCursorPosChange();
 
 private:
     // kept
@@ -207,6 +217,12 @@ private:
     bool	scrollingLeft;
     int		alignmentFlag;
     bool	ed;
+
+    // vendor np1500: input-method (IME) state
+    short	defInputMethods;   // default input-method set bitmask (0x3fff = all)
+    short	curInputMethod;    // current input method
+    bool	inputMethodEnable; // IME enabled for this widget
+    int	lastCursorPos;     // blinkSlot dedup cache for signalCursorPosChange
 
     void updateOffset();
     int xPosToCursorPos( int ) const;

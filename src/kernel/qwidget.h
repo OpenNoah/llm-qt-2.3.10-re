@@ -311,6 +311,7 @@ public:
     // Update/refresh functions
 
     bool	 	isUpdatesEnabled() const;
+    bool		isSysHide() const;
 
 #if 0 //def _WS_QWS_
     void		repaintUnclipped( const QRegion &, bool erase = TRUE );
@@ -330,6 +331,8 @@ public slots:
 
     virtual void	show();
     virtual void	hide();
+    virtual void	sysHide();
+    virtual void	sysShow();
 #ifndef QT_NO_COMPAT
     void		iconify()	{ showMinimized(); }
 #endif
@@ -553,6 +556,7 @@ private:
     void	 checkChildrenDnd();
 #endif
 
+    int          qt_vendor_reserved; // vendor np1500: zero-init in ctors; no libqte users found — TODO identify
     WId		 winid;
     uint	 widget_state;
     uint	 widget_flags;
@@ -564,6 +568,7 @@ private:
     uint 	 sizehint_forced :1;
     uint 	 is_closing :1;
     uint 	 in_show : 1;
+    uint 	 in_sys_hide : 1; // vendor: toggled by sysHide()/sysShow(), read by isSysHide()
     uint 	 in_show_maximized : 1;
     QPoint	 fpos;
     QRect	 crect;

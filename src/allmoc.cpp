@@ -1,7 +1,7 @@
 /****************************************************************************
 ** QGuardedPtrPrivate meta object code from reading C++ file 'allmoc.h'
 **
-** Created: Fri Dec 11 18:54:11 2026
+** Created: Fri Dec 11 20:21:23 2026
 **      by: The Qt MOC ($Id: qt/src/moc/moc.y   2.3.10   edited 2005-01-24 $)
 **
 ** WARNING! All changes made in this file will be lost!
@@ -1260,30 +1260,34 @@ QMetaObject* QWidget::staticMetaObject()
     typedef void (QObject::*om1_t23)();
     typedef void (QWidget::*m1_t24)();
     typedef void (QObject::*om1_t24)();
-    typedef void (QWidget::*m1_t25)()const;
-    typedef void (QObject::*om1_t25)()const;
-    typedef bool (QWidget::*m1_t26)();
-    typedef bool (QObject::*om1_t26)();
-    typedef void (QWidget::*m1_t27)();
-    typedef void (QObject::*om1_t27)();
-    typedef void (QWidget::*m1_t28)();
-    typedef void (QObject::*om1_t28)();
-    typedef void (QWidget::*m1_t29)(QWidget*);
-    typedef void (QObject::*om1_t29)(QWidget*);
-    typedef void (QWidget::*m1_t30)(int,int);
-    typedef void (QObject::*om1_t30)(int,int);
-    typedef void (QWidget::*m1_t31)(const QPoint&);
-    typedef void (QObject::*om1_t31)(const QPoint&);
+    typedef void (QWidget::*m1_t25)();
+    typedef void (QObject::*om1_t25)();
+    typedef void (QWidget::*m1_t26)();
+    typedef void (QObject::*om1_t26)();
+    typedef void (QWidget::*m1_t27)()const;
+    typedef void (QObject::*om1_t27)()const;
+    typedef bool (QWidget::*m1_t28)();
+    typedef bool (QObject::*om1_t28)();
+    typedef void (QWidget::*m1_t29)();
+    typedef void (QObject::*om1_t29)();
+    typedef void (QWidget::*m1_t30)();
+    typedef void (QObject::*om1_t30)();
+    typedef void (QWidget::*m1_t31)(QWidget*);
+    typedef void (QObject::*om1_t31)(QWidget*);
     typedef void (QWidget::*m1_t32)(int,int);
     typedef void (QObject::*om1_t32)(int,int);
-    typedef void (QWidget::*m1_t33)(const QSize&);
-    typedef void (QObject::*om1_t33)(const QSize&);
-    typedef void (QWidget::*m1_t34)(int,int,int,int);
-    typedef void (QObject::*om1_t34)(int,int,int,int);
-    typedef void (QWidget::*m1_t35)(const QRect&);
-    typedef void (QObject::*om1_t35)(const QRect&);
-    typedef void (QWidget::*m1_t36)();
-    typedef void (QObject::*om1_t36)();
+    typedef void (QWidget::*m1_t33)(const QPoint&);
+    typedef void (QObject::*om1_t33)(const QPoint&);
+    typedef void (QWidget::*m1_t34)(int,int);
+    typedef void (QObject::*om1_t34)(int,int);
+    typedef void (QWidget::*m1_t35)(const QSize&);
+    typedef void (QObject::*om1_t35)(const QSize&);
+    typedef void (QWidget::*m1_t36)(int,int,int,int);
+    typedef void (QObject::*om1_t36)(int,int,int,int);
+    typedef void (QWidget::*m1_t37)(const QRect&);
+    typedef void (QObject::*om1_t37)(const QRect&);
+    typedef void (QWidget::*m1_t38)();
+    typedef void (QObject::*om1_t38)();
     m1_t0 v1_0 = &QWidget::setEnabled;
     om1_t0 ov1_0 = (om1_t0)v1_0;
     m1_t1 v1_1 = &QWidget::setDisabled;
@@ -1322,44 +1326,48 @@ QMetaObject* QWidget::staticMetaObject()
     om1_t17 ov1_17 = (om1_t17)v1_17;
     m1_t18 v1_18 = &QWidget::hide;
     om1_t18 ov1_18 = (om1_t18)v1_18;
-    m1_t19 v1_19 = &QWidget::iconify;
+    m1_t19 v1_19 = &QWidget::sysHide;
     om1_t19 ov1_19 = (om1_t19)v1_19;
-    m1_t20 v1_20 = &QWidget::showMinimized;
+    m1_t20 v1_20 = &QWidget::sysShow;
     om1_t20 ov1_20 = (om1_t20)v1_20;
-    m1_t21 v1_21 = &QWidget::showMaximized;
+    m1_t21 v1_21 = &QWidget::iconify;
     om1_t21 ov1_21 = (om1_t21)v1_21;
-    m1_t22 v1_22 = &QWidget::showFullScreen;
+    m1_t22 v1_22 = &QWidget::showMinimized;
     om1_t22 ov1_22 = (om1_t22)v1_22;
-    m1_t23 v1_23 = &QWidget::showNormal;
+    m1_t23 v1_23 = &QWidget::showMaximized;
     om1_t23 ov1_23 = (om1_t23)v1_23;
-    m1_t24 v1_24 = &QWidget::polish;
+    m1_t24 v1_24 = &QWidget::showFullScreen;
     om1_t24 ov1_24 = (om1_t24)v1_24;
-    m1_t25 v1_25 = &QWidget::constPolish;
+    m1_t25 v1_25 = &QWidget::showNormal;
     om1_t25 ov1_25 = (om1_t25)v1_25;
-    m1_t26 v1_26 = &QWidget::close;
+    m1_t26 v1_26 = &QWidget::polish;
     om1_t26 ov1_26 = (om1_t26)v1_26;
-    m1_t27 v1_27 = &QWidget::raise;
+    m1_t27 v1_27 = &QWidget::constPolish;
     om1_t27 ov1_27 = (om1_t27)v1_27;
-    m1_t28 v1_28 = &QWidget::lower;
+    m1_t28 v1_28 = &QWidget::close;
     om1_t28 ov1_28 = (om1_t28)v1_28;
-    m1_t29 v1_29 = &QWidget::stackUnder;
+    m1_t29 v1_29 = &QWidget::raise;
     om1_t29 ov1_29 = (om1_t29)v1_29;
-    m1_t30 v1_30 = &QWidget::move;
+    m1_t30 v1_30 = &QWidget::lower;
     om1_t30 ov1_30 = (om1_t30)v1_30;
-    m1_t31 v1_31 = &QWidget::move;
+    m1_t31 v1_31 = &QWidget::stackUnder;
     om1_t31 ov1_31 = (om1_t31)v1_31;
-    m1_t32 v1_32 = &QWidget::resize;
+    m1_t32 v1_32 = &QWidget::move;
     om1_t32 ov1_32 = (om1_t32)v1_32;
-    m1_t33 v1_33 = &QWidget::resize;
+    m1_t33 v1_33 = &QWidget::move;
     om1_t33 ov1_33 = (om1_t33)v1_33;
-    m1_t34 v1_34 = &QWidget::setGeometry;
+    m1_t34 v1_34 = &QWidget::resize;
     om1_t34 ov1_34 = (om1_t34)v1_34;
-    m1_t35 v1_35 = &QWidget::setGeometry;
+    m1_t35 v1_35 = &QWidget::resize;
     om1_t35 ov1_35 = (om1_t35)v1_35;
-    m1_t36 v1_36 = &QWidget::focusProxyDestroyed;
+    m1_t36 v1_36 = &QWidget::setGeometry;
     om1_t36 ov1_36 = (om1_t36)v1_36;
-    QMetaData *slot_tbl = QMetaObject::new_metadata(37);
-    QMetaData::Access *slot_tbl_access = QMetaObject::new_metaaccess(37);
+    m1_t37 v1_37 = &QWidget::setGeometry;
+    om1_t37 ov1_37 = (om1_t37)v1_37;
+    m1_t38 v1_38 = &QWidget::focusProxyDestroyed;
+    om1_t38 ov1_38 = (om1_t38)v1_38;
+    QMetaData *slot_tbl = QMetaObject::new_metadata(39);
+    QMetaData::Access *slot_tbl_access = QMetaObject::new_metaaccess(39);
     slot_tbl[0].name = "setEnabled(bool)";
     slot_tbl[0].ptr = (QMember)ov1_0;
     slot_tbl_access[0] = QMetaData::Public;
@@ -1417,63 +1425,69 @@ QMetaObject* QWidget::staticMetaObject()
     slot_tbl[18].name = "hide()";
     slot_tbl[18].ptr = (QMember)ov1_18;
     slot_tbl_access[18] = QMetaData::Public;
-    slot_tbl[19].name = "iconify()";
+    slot_tbl[19].name = "sysHide()";
     slot_tbl[19].ptr = (QMember)ov1_19;
     slot_tbl_access[19] = QMetaData::Public;
-    slot_tbl[20].name = "showMinimized()";
+    slot_tbl[20].name = "sysShow()";
     slot_tbl[20].ptr = (QMember)ov1_20;
     slot_tbl_access[20] = QMetaData::Public;
-    slot_tbl[21].name = "showMaximized()";
+    slot_tbl[21].name = "iconify()";
     slot_tbl[21].ptr = (QMember)ov1_21;
     slot_tbl_access[21] = QMetaData::Public;
-    slot_tbl[22].name = "showFullScreen()";
+    slot_tbl[22].name = "showMinimized()";
     slot_tbl[22].ptr = (QMember)ov1_22;
     slot_tbl_access[22] = QMetaData::Public;
-    slot_tbl[23].name = "showNormal()";
+    slot_tbl[23].name = "showMaximized()";
     slot_tbl[23].ptr = (QMember)ov1_23;
     slot_tbl_access[23] = QMetaData::Public;
-    slot_tbl[24].name = "polish()";
+    slot_tbl[24].name = "showFullScreen()";
     slot_tbl[24].ptr = (QMember)ov1_24;
     slot_tbl_access[24] = QMetaData::Public;
-    slot_tbl[25].name = "constPolish()";
+    slot_tbl[25].name = "showNormal()";
     slot_tbl[25].ptr = (QMember)ov1_25;
     slot_tbl_access[25] = QMetaData::Public;
-    slot_tbl[26].name = "close()";
+    slot_tbl[26].name = "polish()";
     slot_tbl[26].ptr = (QMember)ov1_26;
     slot_tbl_access[26] = QMetaData::Public;
-    slot_tbl[27].name = "raise()";
+    slot_tbl[27].name = "constPolish()";
     slot_tbl[27].ptr = (QMember)ov1_27;
     slot_tbl_access[27] = QMetaData::Public;
-    slot_tbl[28].name = "lower()";
+    slot_tbl[28].name = "close()";
     slot_tbl[28].ptr = (QMember)ov1_28;
     slot_tbl_access[28] = QMetaData::Public;
-    slot_tbl[29].name = "stackUnder(QWidget*)";
+    slot_tbl[29].name = "raise()";
     slot_tbl[29].ptr = (QMember)ov1_29;
     slot_tbl_access[29] = QMetaData::Public;
-    slot_tbl[30].name = "move(int,int)";
+    slot_tbl[30].name = "lower()";
     slot_tbl[30].ptr = (QMember)ov1_30;
     slot_tbl_access[30] = QMetaData::Public;
-    slot_tbl[31].name = "move(const QPoint&)";
+    slot_tbl[31].name = "stackUnder(QWidget*)";
     slot_tbl[31].ptr = (QMember)ov1_31;
     slot_tbl_access[31] = QMetaData::Public;
-    slot_tbl[32].name = "resize(int,int)";
+    slot_tbl[32].name = "move(int,int)";
     slot_tbl[32].ptr = (QMember)ov1_32;
     slot_tbl_access[32] = QMetaData::Public;
-    slot_tbl[33].name = "resize(const QSize&)";
+    slot_tbl[33].name = "move(const QPoint&)";
     slot_tbl[33].ptr = (QMember)ov1_33;
     slot_tbl_access[33] = QMetaData::Public;
-    slot_tbl[34].name = "setGeometry(int,int,int,int)";
+    slot_tbl[34].name = "resize(int,int)";
     slot_tbl[34].ptr = (QMember)ov1_34;
     slot_tbl_access[34] = QMetaData::Public;
-    slot_tbl[35].name = "setGeometry(const QRect&)";
+    slot_tbl[35].name = "resize(const QSize&)";
     slot_tbl[35].ptr = (QMember)ov1_35;
     slot_tbl_access[35] = QMetaData::Public;
-    slot_tbl[36].name = "focusProxyDestroyed()";
+    slot_tbl[36].name = "setGeometry(int,int,int,int)";
     slot_tbl[36].ptr = (QMember)ov1_36;
-    slot_tbl_access[36] = QMetaData::Private;
+    slot_tbl_access[36] = QMetaData::Public;
+    slot_tbl[37].name = "setGeometry(const QRect&)";
+    slot_tbl[37].ptr = (QMember)ov1_37;
+    slot_tbl_access[37] = QMetaData::Public;
+    slot_tbl[38].name = "focusProxyDestroyed()";
+    slot_tbl[38].ptr = (QMember)ov1_38;
+    slot_tbl_access[38] = QMetaData::Private;
     metaObj = QMetaObject::new_metaobject(
 	"QWidget", "QObject",
-	slot_tbl, 37,
+	slot_tbl, 39,
 	0, 0,
 #ifndef QT_NO_PROPERTIES
 	props_tbl, 57,
@@ -6439,12 +6453,16 @@ QMetaObject* QLineEdit::staticMetaObject()
     typedef void (QObject::*om1_t4)(const QString&);
     typedef void (QLineEdit::*m1_t5)();
     typedef void (QObject::*om1_t5)();
-    typedef void (QLineEdit::*m1_t6)();
-    typedef void (QObject::*om1_t6)();
+    typedef void (QLineEdit::*m1_t6)(const QCString&,const QByteArray&);
+    typedef void (QObject::*om1_t6)(const QCString&,const QByteArray&);
     typedef void (QLineEdit::*m1_t7)();
     typedef void (QObject::*om1_t7)();
     typedef void (QLineEdit::*m1_t8)();
     typedef void (QObject::*om1_t8)();
+    typedef void (QLineEdit::*m1_t9)();
+    typedef void (QObject::*om1_t9)();
+    typedef void (QLineEdit::*m1_t10)();
+    typedef void (QObject::*om1_t10)();
     m1_t0 v1_0 = &QLineEdit::setText;
     om1_t0 ov1_0 = (om1_t0)v1_0;
     m1_t1 v1_1 = &QLineEdit::selectAll;
@@ -6457,14 +6475,18 @@ QMetaObject* QLineEdit::staticMetaObject()
     om1_t4 ov1_4 = (om1_t4)v1_4;
     m1_t5 v1_5 = &QLineEdit::clear;
     om1_t5 ov1_5 = (om1_t5)v1_5;
-    m1_t6 v1_6 = &QLineEdit::clipboardChanged;
+    m1_t6 v1_6 = &QLineEdit::qcopReceive;
     om1_t6 ov1_6 = (om1_t6)v1_6;
-    m1_t7 v1_7 = &QLineEdit::blinkSlot;
+    m1_t7 v1_7 = &QLineEdit::clipboardChanged;
     om1_t7 ov1_7 = (om1_t7)v1_7;
-    m1_t8 v1_8 = &QLineEdit::dragScrollSlot;
+    m1_t8 v1_8 = &QLineEdit::blinkSlot;
     om1_t8 ov1_8 = (om1_t8)v1_8;
-    QMetaData *slot_tbl = QMetaObject::new_metadata(9);
-    QMetaData::Access *slot_tbl_access = QMetaObject::new_metaaccess(9);
+    m1_t9 v1_9 = &QLineEdit::dragScrollSlot;
+    om1_t9 ov1_9 = (om1_t9)v1_9;
+    m1_t10 v1_10 = &QLineEdit::slotCursorPosChange;
+    om1_t10 ov1_10 = (om1_t10)v1_10;
+    QMetaData *slot_tbl = QMetaObject::new_metadata(11);
+    QMetaData::Access *slot_tbl_access = QMetaObject::new_metaaccess(11);
     slot_tbl[0].name = "setText(const QString&)";
     slot_tbl[0].ptr = (QMember)ov1_0;
     slot_tbl_access[0] = QMetaData::Public;
@@ -6483,32 +6505,50 @@ QMetaObject* QLineEdit::staticMetaObject()
     slot_tbl[5].name = "clear()";
     slot_tbl[5].ptr = (QMember)ov1_5;
     slot_tbl_access[5] = QMetaData::Public;
-    slot_tbl[6].name = "clipboardChanged()";
+    slot_tbl[6].name = "qcopReceive(const QCString&,const QByteArray&)";
     slot_tbl[6].ptr = (QMember)ov1_6;
-    slot_tbl_access[6] = QMetaData::Private;
-    slot_tbl[7].name = "blinkSlot()";
+    slot_tbl_access[6] = QMetaData::Public;
+    slot_tbl[7].name = "clipboardChanged()";
     slot_tbl[7].ptr = (QMember)ov1_7;
     slot_tbl_access[7] = QMetaData::Private;
-    slot_tbl[8].name = "dragScrollSlot()";
+    slot_tbl[8].name = "blinkSlot()";
     slot_tbl[8].ptr = (QMember)ov1_8;
     slot_tbl_access[8] = QMetaData::Private;
+    slot_tbl[9].name = "dragScrollSlot()";
+    slot_tbl[9].ptr = (QMember)ov1_9;
+    slot_tbl_access[9] = QMetaData::Private;
+    slot_tbl[10].name = "slotCursorPosChange()";
+    slot_tbl[10].ptr = (QMember)ov1_10;
+    slot_tbl_access[10] = QMetaData::Private;
     typedef void (QLineEdit::*m2_t0)(const QString&);
     typedef void (QObject::*om2_t0)(const QString&);
     typedef void (QLineEdit::*m2_t1)();
     typedef void (QObject::*om2_t1)();
+    typedef void (QLineEdit::*m2_t2)(const QCString&,const QByteArray&);
+    typedef void (QObject::*om2_t2)(const QCString&,const QByteArray&);
+    typedef void (QLineEdit::*m2_t3)();
+    typedef void (QObject::*om2_t3)();
     m2_t0 v2_0 = &QLineEdit::textChanged;
     om2_t0 ov2_0 = (om2_t0)v2_0;
     m2_t1 v2_1 = &QLineEdit::returnPressed;
     om2_t1 ov2_1 = (om2_t1)v2_1;
-    QMetaData *signal_tbl = QMetaObject::new_metadata(2);
+    m2_t2 v2_2 = &QLineEdit::received;
+    om2_t2 ov2_2 = (om2_t2)v2_2;
+    m2_t3 v2_3 = &QLineEdit::signalCursorPosChange;
+    om2_t3 ov2_3 = (om2_t3)v2_3;
+    QMetaData *signal_tbl = QMetaObject::new_metadata(4);
     signal_tbl[0].name = "textChanged(const QString&)";
     signal_tbl[0].ptr = (QMember)ov2_0;
     signal_tbl[1].name = "returnPressed()";
     signal_tbl[1].ptr = (QMember)ov2_1;
+    signal_tbl[2].name = "received(const QCString&,const QByteArray&)";
+    signal_tbl[2].ptr = (QMember)ov2_2;
+    signal_tbl[3].name = "signalCursorPosChange()";
+    signal_tbl[3].ptr = (QMember)ov2_3;
     metaObj = QMetaObject::new_metaobject(
 	"QLineEdit", "QWidget",
-	slot_tbl, 9,
-	signal_tbl, 2,
+	slot_tbl, 11,
+	signal_tbl, 4,
 #ifndef QT_NO_PROPERTIES
 	props_tbl, 10,
 	enum_tbl, 1,
@@ -6531,6 +6571,61 @@ void QLineEdit::textChanged( const QString& t0 )
 void QLineEdit::returnPressed()
 {
     activate_signal( "returnPressed()" );
+}
+
+// SIGNAL received
+void QLineEdit::received( const QCString& t0, const QByteArray& t1 )
+{
+    // No builtin function for signal parameter type const QCString&,const QByteArray&
+    QConnectionList *clist = receivers("received(const QCString&,const QByteArray&)");
+    if ( !clist || signalsBlocked() )
+	return;
+    typedef void (QObject::*RT0)();
+    typedef void (QObject::*RT1)(const QCString&);
+    typedef void (QObject::*RT2)(const QCString&,const QByteArray&);
+    RT0 r0;
+    RT1 r1;
+    RT2 r2;
+    QConnectionListIt it(*clist);
+    QConnection   *c;
+    QSenderObject *object;
+    while ( (c=it.current()) ) {
+	++it;
+	object = (QSenderObject*)c->object();
+	object->setSender( this );
+	switch ( c->numArgs() ) {
+	    case 0:
+#ifdef Q_FP_CCAST_BROKEN
+		r0 = reinterpret_cast<RT0>(*(c->member()));
+#else
+		r0 = (RT0)*(c->member());
+#endif
+		(object->*r0)();
+		break;
+	    case 1:
+#ifdef Q_FP_CCAST_BROKEN
+		r1 = reinterpret_cast<RT1>(*(c->member()));
+#else
+		r1 = (RT1)*(c->member());
+#endif
+		(object->*r1)(t0);
+		break;
+	    case 2:
+#ifdef Q_FP_CCAST_BROKEN
+		r2 = reinterpret_cast<RT2>(*(c->member()));
+#else
+		r2 = (RT2)*(c->member());
+#endif
+		(object->*r2)(t0, t1);
+		break;
+	}
+    }
+}
+
+// SIGNAL signalCursorPosChange
+void QLineEdit::signalCursorPosChange()
+{
+    activate_signal( "signalCursorPosChange()" );
 }
 
 
@@ -12028,14 +12123,18 @@ QMetaObject* QMultiLineEdit::staticMetaObject()
     typedef void (QObject::*om1_t13)();
     typedef void (QMultiLineEdit::*m1_t14)();
     typedef void (QObject::*om1_t14)();
-    typedef void (QMultiLineEdit::*m1_t15)();
-    typedef void (QObject::*om1_t15)();
+    typedef void (QMultiLineEdit::*m1_t15)(const QCString&,const QByteArray&);
+    typedef void (QObject::*om1_t15)(const QCString&,const QByteArray&);
     typedef void (QMultiLineEdit::*m1_t16)();
     typedef void (QObject::*om1_t16)();
     typedef void (QMultiLineEdit::*m1_t17)();
     typedef void (QObject::*om1_t17)();
     typedef void (QMultiLineEdit::*m1_t18)();
     typedef void (QObject::*om1_t18)();
+    typedef void (QMultiLineEdit::*m1_t19)();
+    typedef void (QObject::*om1_t19)();
+    typedef void (QMultiLineEdit::*m1_t20)(int,int);
+    typedef void (QObject::*om1_t20)(int,int);
     m1_t0 v1_0 = &QMultiLineEdit::setText;
     om1_t0 ov1_0 = (om1_t0)v1_0;
     m1_t1 v1_1 = &QMultiLineEdit::setReadOnly;
@@ -12066,16 +12165,20 @@ QMetaObject* QMultiLineEdit::staticMetaObject()
     om1_t13 ov1_13 = (om1_t13)v1_13;
     m1_t14 v1_14 = &QMultiLineEdit::redo;
     om1_t14 ov1_14 = (om1_t14)v1_14;
-    m1_t15 v1_15 = &QMultiLineEdit::clipboardChanged;
+    m1_t15 v1_15 = &QMultiLineEdit::qcopReceive;
     om1_t15 ov1_15 = (om1_t15)v1_15;
-    m1_t16 v1_16 = &QMultiLineEdit::blinkTimerTimeout;
+    m1_t16 v1_16 = &QMultiLineEdit::clipboardChanged;
     om1_t16 ov1_16 = (om1_t16)v1_16;
-    m1_t17 v1_17 = &QMultiLineEdit::scrollTimerTimeout;
+    m1_t17 v1_17 = &QMultiLineEdit::blinkTimerTimeout;
     om1_t17 ov1_17 = (om1_t17)v1_17;
-    m1_t18 v1_18 = &QMultiLineEdit::dndTimeout;
+    m1_t18 v1_18 = &QMultiLineEdit::scrollTimerTimeout;
     om1_t18 ov1_18 = (om1_t18)v1_18;
-    QMetaData *slot_tbl = QMetaObject::new_metadata(19);
-    QMetaData::Access *slot_tbl_access = QMetaObject::new_metaaccess(19);
+    m1_t19 v1_19 = &QMultiLineEdit::dndTimeout;
+    om1_t19 ov1_19 = (om1_t19)v1_19;
+    m1_t20 v1_20 = &QMultiLineEdit::slotCursorPosChange;
+    om1_t20 ov1_20 = (om1_t20)v1_20;
+    QMetaData *slot_tbl = QMetaObject::new_metadata(21);
+    QMetaData::Access *slot_tbl_access = QMetaObject::new_metaaccess(21);
     slot_tbl[0].name = "setText(const QString&)";
     slot_tbl[0].ptr = (QMember)ov1_0;
     slot_tbl_access[0] = QMetaData::Public;
@@ -12121,18 +12224,24 @@ QMetaObject* QMultiLineEdit::staticMetaObject()
     slot_tbl[14].name = "redo()";
     slot_tbl[14].ptr = (QMember)ov1_14;
     slot_tbl_access[14] = QMetaData::Public;
-    slot_tbl[15].name = "clipboardChanged()";
+    slot_tbl[15].name = "qcopReceive(const QCString&,const QByteArray&)";
     slot_tbl[15].ptr = (QMember)ov1_15;
-    slot_tbl_access[15] = QMetaData::Private;
-    slot_tbl[16].name = "blinkTimerTimeout()";
+    slot_tbl_access[15] = QMetaData::Public;
+    slot_tbl[16].name = "clipboardChanged()";
     slot_tbl[16].ptr = (QMember)ov1_16;
     slot_tbl_access[16] = QMetaData::Private;
-    slot_tbl[17].name = "scrollTimerTimeout()";
+    slot_tbl[17].name = "blinkTimerTimeout()";
     slot_tbl[17].ptr = (QMember)ov1_17;
     slot_tbl_access[17] = QMetaData::Private;
-    slot_tbl[18].name = "dndTimeout()";
+    slot_tbl[18].name = "scrollTimerTimeout()";
     slot_tbl[18].ptr = (QMember)ov1_18;
     slot_tbl_access[18] = QMetaData::Private;
+    slot_tbl[19].name = "dndTimeout()";
+    slot_tbl[19].ptr = (QMember)ov1_19;
+    slot_tbl_access[19] = QMetaData::Private;
+    slot_tbl[20].name = "slotCursorPosChange(int,int)";
+    slot_tbl[20].ptr = (QMember)ov1_20;
+    slot_tbl_access[20] = QMetaData::Private;
     typedef void (QMultiLineEdit::*m2_t0)();
     typedef void (QObject::*om2_t0)();
     typedef void (QMultiLineEdit::*m2_t1)();
@@ -12143,6 +12252,8 @@ QMetaObject* QMultiLineEdit::staticMetaObject()
     typedef void (QObject::*om2_t3)(bool);
     typedef void (QMultiLineEdit::*m2_t4)(bool);
     typedef void (QObject::*om2_t4)(bool);
+    typedef void (QMultiLineEdit::*m2_t5)(int,int);
+    typedef void (QObject::*om2_t5)(int,int);
     m2_t0 v2_0 = &QMultiLineEdit::textChanged;
     om2_t0 ov2_0 = (om2_t0)v2_0;
     m2_t1 v2_1 = &QMultiLineEdit::returnPressed;
@@ -12153,7 +12264,9 @@ QMetaObject* QMultiLineEdit::staticMetaObject()
     om2_t3 ov2_3 = (om2_t3)v2_3;
     m2_t4 v2_4 = &QMultiLineEdit::copyAvailable;
     om2_t4 ov2_4 = (om2_t4)v2_4;
-    QMetaData *signal_tbl = QMetaObject::new_metadata(5);
+    m2_t5 v2_5 = &QMultiLineEdit::signalCursorPosChange;
+    om2_t5 ov2_5 = (om2_t5)v2_5;
+    QMetaData *signal_tbl = QMetaObject::new_metadata(6);
     signal_tbl[0].name = "textChanged()";
     signal_tbl[0].ptr = (QMember)ov2_0;
     signal_tbl[1].name = "returnPressed()";
@@ -12164,10 +12277,12 @@ QMetaObject* QMultiLineEdit::staticMetaObject()
     signal_tbl[3].ptr = (QMember)ov2_3;
     signal_tbl[4].name = "copyAvailable(bool)";
     signal_tbl[4].ptr = (QMember)ov2_4;
+    signal_tbl[5].name = "signalCursorPosChange(int,int)";
+    signal_tbl[5].ptr = (QMember)ov2_5;
     metaObj = QMetaObject::new_metaobject(
 	"QMultiLineEdit", "QTableView",
-	slot_tbl, 19,
-	signal_tbl, 5,
+	slot_tbl, 21,
+	signal_tbl, 6,
 #ifndef QT_NO_PROPERTIES
 	props_tbl, 20,
 	enum_tbl, 3,
@@ -12208,6 +12323,55 @@ void QMultiLineEdit::redoAvailable( bool t0 )
 void QMultiLineEdit::copyAvailable( bool t0 )
 {
     activate_signal_bool( "copyAvailable(bool)", t0 );
+}
+
+// SIGNAL signalCursorPosChange
+void QMultiLineEdit::signalCursorPosChange( int t0, int t1 )
+{
+    // No builtin function for signal parameter type int,int
+    QConnectionList *clist = receivers("signalCursorPosChange(int,int)");
+    if ( !clist || signalsBlocked() )
+	return;
+    typedef void (QObject::*RT0)();
+    typedef void (QObject::*RT1)(int);
+    typedef void (QObject::*RT2)(int,int);
+    RT0 r0;
+    RT1 r1;
+    RT2 r2;
+    QConnectionListIt it(*clist);
+    QConnection   *c;
+    QSenderObject *object;
+    while ( (c=it.current()) ) {
+	++it;
+	object = (QSenderObject*)c->object();
+	object->setSender( this );
+	switch ( c->numArgs() ) {
+	    case 0:
+#ifdef Q_FP_CCAST_BROKEN
+		r0 = reinterpret_cast<RT0>(*(c->member()));
+#else
+		r0 = (RT0)*(c->member());
+#endif
+		(object->*r0)();
+		break;
+	    case 1:
+#ifdef Q_FP_CCAST_BROKEN
+		r1 = reinterpret_cast<RT1>(*(c->member()));
+#else
+		r1 = (RT1)*(c->member());
+#endif
+		(object->*r1)(t0);
+		break;
+	    case 2:
+#ifdef Q_FP_CCAST_BROKEN
+		r2 = reinterpret_cast<RT2>(*(c->member()));
+#else
+		r2 = (RT2)*(c->member());
+#endif
+		(object->*r2)(t0, t1);
+		break;
+	}
+    }
 }
 
 

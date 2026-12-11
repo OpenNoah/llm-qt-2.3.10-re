@@ -698,6 +698,7 @@ QWidget::QWidget( QWidget *parent, const char *name, WFlags f )
     : QObject( parent, name ), QPaintDevice( QInternal::Widget )
 {
     isWidget = TRUE;				// is a widget
+    qt_vendor_reserved = 0;			// vendor np1500 addition
     winid = 0;					// default attributes
     widget_state = 0;
     widget_flags = f;
@@ -707,6 +708,7 @@ QWidget::QWidget( QWidget *parent, const char *name, WFlags f )
     sizehint_forced = 0;
     is_closing = 0;
     in_show = 0;
+    in_sys_hide = 0;
     in_show_maximized = 0;
 #ifndef QT_NO_LAYOUT
     lay_out = 0;
@@ -2648,6 +2650,24 @@ bool QWidget::hasFocus() const
     return qApp->focusWidget() == w;
 }
 
+// vendor np1500: system hide/show state (QPE "sysHide" support).
+// NOTE: vendor binary toggles the flag in BOTH sysHide() and sysShow()
+// (identical xori codegen) — reproduced as-is.
+void QWidget::sysHide()
+{
+    in_sys_hide = !in_sys_hide;
+}
+
+void QWidget::sysShow()
+{
+    in_sys_hide = !in_sys_hide;
+}
+
+bool QWidget::isSysHide() const
+{
+    return in_sys_hide;
+}
+
 /*!
   Gives the keyboard input focus to the widget (or its focus proxy).
 
@@ -3542,7 +3562,7 @@ void QWidget::hide()
     if ( testWFlags(WType_Modal) )
 	qt_leave_modal( this );
 
-#if defined(_WS_WIN_)
+#if 1 // defined(_WS_WIN_) — vendor np1500: block ACTIVE on QWS too (verified in vendor libqte hide())
     if ( isTopLevel() && !isPopup() && parentWidget() && isActiveWindow() )
 	parentWidget()->setActiveWindow();	// Activate parent
 #endif

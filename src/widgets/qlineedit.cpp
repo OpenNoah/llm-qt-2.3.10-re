@@ -49,7 +49,11 @@
 #include "qpopupmenu.h"
 #include "qstringlist.h"
 #include "qguardedptr.h"
+#include "qdatastream.h"
+#include "../kernel/qcopchannel_qws.h"
 #include <ctype.h>
+#include <string.h>
+#include <stdio.h>
 
 #if defined( _WS_QWS_ ) && !defined( QT_NO_QWS_IM )
 #include "qwsdisplay_qws.h"
@@ -143,6 +147,7 @@ struct QLineEditPrivate {
 #endif
 };
 
+static bool bChooseIME = FALSE;   // vendor np1500: user picked an IM via QCop "chooseIME()"
 static bool inBlinkOn = FALSE;
 
 #ifndef QT_NO_QWS_IM
@@ -297,6 +302,13 @@ void QLineEdit::init()
     //   less, horizontal space; and is fixed vertically.
     setSizePolicy( QSizePolicy( QSizePolicy::Expanding, QSizePolicy::Fixed ) );
     ed = FALSE;
+    // vendor np1500: input-method (IME) defaults + self-connection
+    inputMethodEnable = TRUE;
+    defInputMethods = 0x3fff;
+    curInputMethod = 0;
+    lastCursorPos = 0;
+    connect( this, SIGNAL( signalCursorPosChange() ),
+	     this, SLOT( slotCursorPosChange() ) );
 }
 
 
@@ -814,6 +826,23 @@ void QLineEdit::keyPressEvent( QKeyEvent *e )
 /*!\reimp
 */
 
+static QCopChannel *channel = 0;   // vendor np1500: QCop channel to the widget
+
+void QLineEdit::qcopReceive( const QCString &msg, const QByteArray &data )
+{
+    if ( !hasFocus() )
+	return;
+    const char *m = msg.data();
+    if ( m && !strcmp( "setCurInputMethod(unsigned short)", m ) ) {
+	QByteArray arr( data );
+	QDataStream ds( arr, IO_ReadOnly );
+	ds >> curInputMethod;
+	bChooseIME = FALSE;
+    } else if ( m && !strcmp( "chooseIME()", m ) ) {
+	bChooseIME = TRUE;
+    }
+}
+
 void QLineEdit::focusInEvent( QFocusEvent * e)
 {
     d->pmDirty = TRUE;
@@ -826,6 +855,26 @@ void QLineEdit::focusInEvent( QFocusEvent * e)
 	selectAll();
     d->pmDirty = TRUE;
     repaint( FALSE );
+    // vendor np1500: announce IME state to the QPE/IME daemon
+    if ( !isReadOnly() && inputMethodEnable
+	 && ( e->reason() != QFocusEvent::ActiveWindow || !bChooseIME ) ) {
+	if ( !channel )
+	    channel = new QCopChannel( "QPE/QLineEdit" );
+	channel->disconnect( SIGNAL( received(const QCString&,const QByteArray&) ),
+			     this, SLOT( qcopReceive(const QCString&,const QByteArray&) ) );
+	QObject::connect( channel, SIGNAL( received(const QCString&,const QByteArray&) ),
+			   this, SLOT( qcopReceive(const QCString&,const QByteArray&) ) );
+	QByteArray arr;
+	QDataStream ds( arr, IO_WriteOnly );
+	ds << defInputMethods;
+	QCopChannel::send( "QPE/IME", "setInputMethods(unsigned short)", arr );
+	QByteArray arr2;
+	QDataStream ds2( arr2, IO_WriteOnly );
+	ds2 << curInputMethod;
+	QCopChannel::send( "QPE/IME", "showInputMethodFocusIn(unsigned short)", arr2 );
+    } else {
+	QCopChannel::send( "QPE/IME", "hideInputMethod()" );
+    }
 }
 
 
@@ -834,6 +883,7 @@ void QLineEdit::focusInEvent( QFocusEvent * e)
 
 void QLineEdit::focusOutEvent( QFocusEvent * e )
 {
+    QCopChannel::send( "QPE/IME", "hideInputMethodFocusOut()" ); // vendor np1500
 #ifdef QT_KEYPAD_MODE
     if( qt_modalEditingEnabled ) {
 	if ( isModalEditing() ) // && e->reason() != QFocusEvent::Popup )
@@ -1225,7 +1275,9 @@ void QLineEdit::imComposeEvent( QIMEvent *e )
 
     
     test.remove( d->preeditStart, d->preeditLength );
-	
+
+    // vendor np1500: guard preedit insert against maxLength
+    if ( test.length() + 1 < maxLength() ) {
     d->preeditLength = e->text().length();
     test.insert( d->preeditStart, e->text() );
 
@@ -1250,6 +1302,9 @@ void QLineEdit::imComposeEvent( QIMEvent *e )
 
     ed = TRUE;
     emit textChanged( tbuf );
+    } else {
+	e->accept();
+    }
 }
 
 void QLineEdit::forceIMEnd()
@@ -2106,6 +2161,33 @@ void QLineEdit::blinkSlot()
 	d->blinkTimer.start( QApplication::cursorFlashTime()/2, TRUE );
     else
 	d->blinkTimer.stop();
+    // vendor np1500: tell the IME the cursor moved (dedup via blink tick)
+    if ( lastCursorPos != cursorPos ) {
+	lastCursorPos = cursorPos;
+	emit signalCursorPosChange();
+    }
+}
+
+// vendor np1500: IME char feedback — connected to signalCursorPosChange() in init()
+void QLineEdit::slotCursorPosChange()
+{
+    if ( curInputMethod & 0x18 ) {
+	QString t = text();
+	if ( !t.isNull() && !text().isEmpty() ) {
+	    int pos = cursorPosition();
+	    int i = pos > 0 ? pos - 1 : 0;
+	    QByteArray arr;
+	    QDataStream ds( arr, IO_WriteOnly );
+	    const QString t2 = text();
+	    ds << QString( t2[i] );
+	    QString channelName = "QPE/";
+	    if ( curInputMethod & 8 )
+		channelName += "PinYinKeyBD";
+	    else
+		channelName += "handwrite";
+	    QCopChannel::send( channelName.ascii(), "charFeedback(QString)", arr );
+	}
+    }
 }
 
 
@@ -2381,6 +2463,36 @@ setEdited( TRUE ) has been called.
 bool QLineEdit::edited() const
 {
     return ed;
+}
+
+// vendor np1500: input-method (IME) integration
+unsigned short QLineEdit::getCurrentInputMethod()
+{
+    return curInputMethod;
+}
+
+void QLineEdit::setInputMethodEnable( bool b )
+{
+    inputMethodEnable = b;
+}
+
+void QLineEdit::setDefInputMethods( unsigned short ims, unsigned short im )
+{
+    printf( "---lineedit: def IMS=0x%4x, def IM=0x%4x \n", ims, im );
+    short m;
+    if ( ims == 0 )
+	m = 0x3fff;
+    else
+	m = ims & 0x3fff;
+    defInputMethods = m;
+    if ( im != 0 && (im & 0x3fff) != 0 ) {
+	curInputMethod = im;
+	return;
+    }
+    int i = 0;
+    while ( i != 16 && !((m >> i) & 1) )
+	i++;
+    curInputMethod = (1 << i) & m;
 }
 
 /*!

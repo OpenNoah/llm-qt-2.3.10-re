@@ -162,6 +162,10 @@ public:
 
     int length() const;
 
+    // vendor np1500: input-method (IME) integration hooks
+    void		setDefInputMethods( unsigned short, unsigned short );
+    void		setInputMethodEnable( bool );
+
     static void setDefaultTabStop( int ex );
     static int defaultTabStop();
 public slots:
@@ -183,6 +187,7 @@ public slots:
     void       insert( const QString& );
     void       undo();
     void       redo();
+    void       qcopReceive( const QCString &, const QByteArray & );
 
 signals:
     void	textChanged();
@@ -190,6 +195,7 @@ signals:
     void	undoAvailable( bool );
     void	redoAvailable( bool );
     void	copyAvailable( bool );
+    void	signalCursorPosChange( int, int );
 
 protected:
     void	paintCell( QPainter *, int row, int col );
@@ -254,6 +260,7 @@ private slots:
     void	blinkTimerTimeout();
     void	scrollTimerTimeout();
     void	dndTimeout();
+    void	slotCursorPosChange( int, int );
 
 private:
 #ifndef QT_NO_MIME
@@ -292,6 +299,13 @@ private:
     int		curXPos;	// cell coord of cursor
     int		blinkTimer; // #### not used anymore - remove in 3.0
     int		scrollTimer; // #### not used anymore - remove in 3.0
+
+    // vendor np1500: input-method (IME) state
+    short	defInputMethods;   // default input-method set bitmask (0x3fff = all)
+    short	curInputMethod;    // current input method
+    bool	inputMethodEnable; // IME enabled for this widget
+    int	lastCursorX;       // blinkTimerTimeout dedup caches for
+    int	lastCursorY;       // signalCursorPosChange(int,int)
 
     int		mapFromView( int xPos, int row );
     int		mapToView( int xIndex, int row );
