@@ -164,6 +164,48 @@ QString QDir::rootDirPath()
     return d;
 }
 
+// np1501 vendor: "<a>/<b>" into a freshly allocated buffer
+char *nm_str_bin( const char *a, const char *b )
+{
+    char *p = new char[ strlen( a ) + strlen( b ) + 2 ];
+    sprintf( p, "%s/%s", a, b );
+    return p;
+}
+
+static bool isDirByOrgName( const char *a, const char *b )
+{
+    char *p = nm_str_bin( a, b );
+    struct stat st;
+    if ( lstat( p, &st ) < 0 ) {
+	printf( "lstat   error   for\t %s\r\n", p );
+	delete p;
+	return FALSE;
+    }
+    if ( ( st.st_mode & S_IFMT ) == S_IFDIR ) {
+	delete p;
+	return TRUE;
+    }
+    delete p;
+    return FALSE;
+}
+
+static bool isFileByOrgName( const char *a, const char *b )
+{
+    char *p = nm_str_bin( a, b );
+    struct stat st;
+    if ( lstat( p, &st ) < 0 ) {
+	printf( "lstat   error   for\t %s\r\n", p );
+	delete p;
+	return FALSE;
+    }
+    if ( ( st.st_mode & S_IFMT ) == S_IFREG ) {
+	delete p;
+	return TRUE;
+    }
+    delete p;
+    return FALSE;
+}
+
 bool QDir::isRelativePath( const QString &path )
 {
     int len = path.length();
@@ -221,8 +263,37 @@ bool QDir::readDirEntries( const QString &nameFilter,
 	fi.setFile( *this, fn );
 	if ( !match( filters, fn ) && !(allDirs && fi.isDir()) )
 	     continue;
-	if  ( (doDirs && fi.isDir()) || (doFiles && fi.isFile()) ||
-	      (doSystem && (!fi.isFile() && !fi.isDir())) ) {
+
+	// np1501 vendor: org-name based dir/file detection fallback --
+	// an entry whose "<dPath>/<d_name>" path exists as dir/file is
+	// treated as such even when QFileInfo disagrees
+	bool include = FALSE;
+	if ( doDirs ) {
+	    if ( fi.isDir() )
+		include = TRUE;
+	    else {
+		QCString enc1 = QFile::encodeName( dPath );
+		include = isDirByOrgName( enc1.data(), file->d_name );
+	    }
+	}
+	if ( !include && doFiles ) {
+	    if ( fi.isFile() )
+		include = TRUE;
+	    else {
+		QCString enc2 = QFile::encodeName( dPath );
+		include = isFileByOrgName( enc2.data(), file->d_name );
+	    }
+	}
+	if ( !include && doSystem && !fi.isFile() ) {
+	    QCString enc3 = QFile::encodeName( dPath );
+	    if ( !isFileByOrgName( enc3.data(), file->d_name )
+		 && !fi.isDir() ) {
+		QCString enc4 = QFile::encodeName( dPath );
+		include = !isDirByOrgName( enc4.data(), file->d_name );
+	    }
+	}
+
+	if ( include ) {
 	    if ( noSymLinks && fi.isSymLink() )
 	        continue;
 	    if ( (filterSpec & RWEMask) != 0 )
