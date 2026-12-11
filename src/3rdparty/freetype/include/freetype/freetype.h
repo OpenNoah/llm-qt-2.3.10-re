@@ -1963,7 +1963,10 @@ FT_BEGIN_HEADER
   typedef enum  FT_Render_Mode_
   {
     ft_render_mode_normal = 0,
-    ft_render_mode_mono   = 1
+    /* np1500 vendor: device runs FreeType 2.3.5 - use the 2.3.x enum
+       values (light=1, mono=2) instead of the 2.0.x tree defaults */
+    ft_render_mode_light  = 1,
+    ft_render_mode_mono   = 2
 
   } FT_Render_Mode;
 

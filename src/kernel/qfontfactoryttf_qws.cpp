@@ -112,6 +112,16 @@ public:
 	    index = 0;
 	QGlyph result;
 
+	// np1500 vendor: synthesize a 0.25 italic slant for italic faces
+	if ( italic ) {
+	    FT_Matrix matrix;
+	    matrix.xx = 0x10000;
+	    matrix.xy = 0x4000;
+	    matrix.yx = 0;
+	    matrix.yy = 0x10000;
+	    FT_Set_Transform( myface, &matrix, 0 );
+	}
+
 	FT_Error err;
 
 	err=FT_Load_Glyph(myface,index,FT_LOAD_DEFAULT);
@@ -138,6 +148,10 @@ public:
 	    if(err)
 		qWarning("Get bitmap error %d",err);
 	}
+
+	// np1500 vendor: reset the italic slant transform
+	if ( italic )
+	    FT_Set_Transform( myface, 0, 0 );
 
 	if ( !err ) {
 	    FT_Bitmap bm = ((FT_BitmapGlyph)glyph)->bitmap;
@@ -244,6 +258,9 @@ void QFontFactoryFT::load(QDiskFont * qdf) const
     FT_Error err;
     err=FT_New_Face(library,qdf->file.ascii(),0,&(f->face));
     if(err) {
+	// np1500 vendor: debug print with source file + tag
+	printf( "########%s#%s##%d##########\n", qdf->file.ascii(),
+		"kernel/qfontfactoryttf_qws.cpp", 264 );
 	qFatal("Error %d opening face",err);
     }
     qdf->loaded=true;
