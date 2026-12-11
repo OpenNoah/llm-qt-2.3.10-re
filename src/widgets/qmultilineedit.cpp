@@ -4883,9 +4883,11 @@ void QMultiLineEdit::recalcIM()
 	    }
 	    break;
 	}
-	
-	if ( nStart > (int)r->s.length() ) {
-	    nStart -= r->s.length();
+
+	int rlen = (int)r->s.length();   // vendor np1500: cached (codegen match)
+
+	if ( nStart > rlen ) {
+	    nStart -= rlen;
 	} else if ( nStart >= 0 ) {
 	    d->preeditStartY = row;
 	    d->preeditStartX = nStart;
@@ -4893,9 +4895,9 @@ void QMultiLineEdit::recalcIM()
 	    nStart = -1;
 	}
 
-	if ( nCur > (int)r->s.length() || 
-	     nCur == (int)r->s.length() && nCur < nPre) { //eol is start of next
-	    nCur -= r->s.length();
+	if ( nCur > rlen || 
+	     nCur == rlen && nCur < nPre) { //eol is start of next
+	    nCur -= rlen;
 	} else if ( nCur >= 0 ) {
 	    cursorY = row;
 	    cursorX = nCur;
@@ -4905,16 +4907,16 @@ void QMultiLineEdit::recalcIM()
 	    nCur = -1;
 	}
 
-	if ( nSel > (int)r->s.length() ) {
-	    nSel -= r->s.length();
+	if ( nSel > rlen ) {
+	    nSel -= rlen;
 	} else if ( nSel >= 0 ) {
 	    markDragY = row;
 	    markDragX = nSel;
 	    nSel = -1;
 	}
 
-	if ( nPre > (int)r->s.length() ) {
-	    nPre -= r->s.length();
+	if ( nPre > rlen ) {
+	    nPre -= rlen;
 	} else {
 	    d->preeditEndY = row;
 	    d->preeditEndX = nPre;
