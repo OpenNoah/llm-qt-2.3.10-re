@@ -677,6 +677,9 @@ int QMultiLineEdit::maxLineWidth() const
 
 QMultiLineEdit::~QMultiLineEdit()
 {
+    // vendor np1500: tell the IME daemon this widget is going away
+    if ( hasFocus() )
+	QCopChannel::send( "QPE/IME", "hideInputMethodFocusOut()" );
     delete contents;
     delete d;
 }

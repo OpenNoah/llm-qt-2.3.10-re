@@ -262,6 +262,9 @@ QLineEdit::QLineEdit( const QString & contents,
 
 QLineEdit::~QLineEdit()
 {
+    // vendor np1500: tell the IME daemon this widget is going away
+    if ( hasFocus() )
+	QCopChannel::send( "QPE/IME", "hideInputMethodFocusOut()" );
     if ( d->pm )
 	delete d->pm;
     delete d;
