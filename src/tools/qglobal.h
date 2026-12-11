@@ -468,9 +468,13 @@ extern bool qt_winunicode;
 #define QT_NO_QWS_SVGALIB
 #define QT_NO_QWS_DEPTH_8GRAYSCALE
 #define QT_NO_QWS_KDE2_WM_STYLE
-#ifdef _WS_QWS_
-# define QT_NO_MIMECLIPBOARD
-#endif
+/* np1501 vendor-trim round 1b: vendor libqte.so HAS the mime-clipboard
+ * methods (QClipboard::setData/image/pixmap/data — vendor-only symbols vs
+ * a QT_NO_MIMECLIPBOARD build), so the QWS force-define is removed:
+ * #ifdef _WS_QWS_
+ * # define QT_NO_MIMECLIPBOARD
+ * #endif
+ */
 
 #ifndef QT_H
 #include <qfeatures.h>

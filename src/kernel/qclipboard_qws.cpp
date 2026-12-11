@@ -90,7 +90,8 @@ static void qwsSetClipboardText( const QString& s )
 
 
 
-#if 0
+/* np1501: LIVE vendor code — verified fn-by-fn vs libqte.so.2.3.10 disasm. */
+/* Layout note: vendor's CHECK_PTR below sits at source line 173. */
 static QWidget * owner = 0;
 
 static void cleanup()
@@ -174,7 +175,6 @@ static QClipboardData *clipboardData()
     }
     return internalCbData;
 }
-#endif
 
 
 /*****************************************************************************

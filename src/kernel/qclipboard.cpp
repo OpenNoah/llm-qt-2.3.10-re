@@ -129,48 +129,18 @@ QClipboard::~QClipboard()
 
 #ifndef QT_NO_MIMECLIPBOARD
 // text handling is done directly in qclipboard_qws, for now
+//
+// np1501 vendor evidence: libqte.so.2.3.10's qclipboard.o region (0x2393f0+)
+// contains ONLY {setPixmap, pixmap, setImage, image, QClipboard ctor/dtor};
+// text()/text(QCString&)/setText()/clear() exist exactly once each, as the
+// QWS property-based versions in qclipboard_qws.o (0x1bcf2c/0x1bd02c/
+// 0x1cd440/0x1cd55c). The vanilla text() trio would (a) multiply-define
+// against qclipboard_qws.o and (b) need QTextDrag, so the vendor removed
+// them from this file. Kept out; do not re-add.
 
-/*!
-  Returns the clipboard text in subtype \a subtype,
-  or a null string if the clipboard does not contain any text.
-  If \a subtype is null, any subtype is acceptable, and \a subtype
-  is set to the chosen subtype.
-
-  Common values for \a subtype are "plain" and "html".
-
-  \sa setText() data(), QString::operator!()
-*/
-
-QString QClipboard::text(QCString& subtype) const
-{
-    QString r;
-    QTextDrag::decode( data() ,r, subtype );
-    return r;
-}
-
-/*!
-  Returns the clipboard as plain text, or a null string
-  if the clipboard does not contain any text.
-
-  \sa setText() data(), QString::operator!()
-*/
-
-QString QClipboard::text() const
-{
-    QCString subtype = "plain";
-    return text(subtype);
-}
-
-
-/*!
-  Copies \a text into the clipboard.
-  \sa text() setData()
-*/
-
-void QClipboard::setText( const QString &text )
-{
-    setData( new QTextDrag(text) );
-}
+/* removed (vendor): QString QClipboard::text(QCString& subtype) const
+   removed (vendor): QString QClipboard::text() const
+   removed (vendor): void QClipboard::setText( const QString &text ) */
 
 
 /*!
