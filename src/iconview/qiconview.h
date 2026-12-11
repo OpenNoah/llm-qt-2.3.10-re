@@ -181,6 +181,7 @@ public:
     virtual void setSelected( bool s, bool cb );
     virtual void setSelected( bool s );
     virtual void setSelectable( bool s );
+    virtual void setNMScale( unsigned int s );
 
     bool isSelected() const;
     bool isSelectable() const;
@@ -193,13 +194,13 @@ public:
     virtual void moveBy( const QPoint &pnt );
 
     QRect rect() const;
-    int x() const;
-    int y() const;
-    int width() const;
-    int height() const;
+    virtual int x() const;
+    virtual int y() const;
+    virtual int width() const;
+    virtual int height() const;
     QSize size() const;
     QPoint pos() const;
-    QRect textRect( bool relative = TRUE ) const;
+    virtual QRect textRect( bool relative = TRUE ) const;
     QRect pixmapRect( bool relative = TRUE ) const;
     bool contains( QPoint pnt ) const;
     bool intersects( QRect r ) const;
@@ -254,6 +255,8 @@ private:
     QRect oldRect;
 
     QIconViewItemPrivate *d;
+
+    uint nmScale;   // np1501 vendor: NM scale factor (ctor default 10)
 
 };
 

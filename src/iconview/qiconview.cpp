@@ -749,7 +749,7 @@ void QIconDragData::setTextRect( const QRect &r )
 QIconViewItem::QIconViewItem( QIconView *parent )
     : view( parent ), itemText(), itemIcon( unknown_icon ),
       prev( 0 ), next( 0 ), allow_rename( FALSE ), allow_drag( TRUE ), allow_drop( TRUE ),
-      selected( FALSE ), selectable( TRUE ), renameBox( 0 )
+      selected( FALSE ), selectable( TRUE ), renameBox( 0 ), nmScale( 10 )
 {
     init();
 }
@@ -762,7 +762,7 @@ QIconViewItem::QIconViewItem( QIconView *parent )
 QIconViewItem::QIconViewItem( QIconView *parent, QIconViewItem *after )
     : view( parent ), itemText(), itemIcon( unknown_icon ),
       prev( 0 ), next( 0 ), allow_rename( FALSE ), allow_drag( TRUE ), allow_drop( TRUE ),
-      selected( FALSE ), selectable( TRUE ), renameBox( 0 )
+      selected( FALSE ), selectable( TRUE ), renameBox( 0 ), nmScale( 10 )
 {
     init( after );
 }
@@ -775,7 +775,7 @@ QIconViewItem::QIconViewItem( QIconView *parent, QIconViewItem *after )
 QIconViewItem::QIconViewItem( QIconView *parent, const QString &text )
     : view( parent ), itemText( text ), itemIcon( unknown_icon ),
       prev( 0 ), next( 0 ), allow_rename( FALSE ), allow_drag( TRUE ), allow_drop( TRUE ),
-      selected( FALSE ), selectable( TRUE ), renameBox( 0 )
+      selected( FALSE ), selectable( TRUE ), renameBox( 0 ), nmScale( 10 )
 {
     init( 0 );
 }
@@ -789,7 +789,7 @@ QIconViewItem::QIconViewItem( QIconView *parent, QIconViewItem *after,
 			      const QString &text )
     : view( parent ), itemText( text ), itemIcon( unknown_icon ),
       prev( 0 ), next( 0 ), allow_rename( FALSE ), allow_drag( TRUE ), allow_drop( TRUE ),
-      selected( FALSE ), selectable( TRUE ), renameBox( 0 )
+      selected( FALSE ), selectable( TRUE ), renameBox( 0 ), nmScale( 10 )
 {
     init( after );
 }
@@ -803,7 +803,7 @@ QIconViewItem::QIconViewItem( QIconView *parent, const QString &text,
 			      const QPixmap &icon )
     : view( parent ), itemText( text ), itemIcon( new QPixmap( icon ) ),
       prev( 0 ), next( 0 ), allow_rename( FALSE ), allow_drag( TRUE ), allow_drop( TRUE ),
-      selected( FALSE ), selectable( TRUE ), renameBox( 0 )
+      selected( FALSE ), selectable( TRUE ), renameBox( 0 ), nmScale( 10 )
 {
     init( 0 );
 }
@@ -817,7 +817,7 @@ QIconViewItem::QIconViewItem( QIconView *parent, const QString &text,
 QIconViewItem::QIconViewItem( QIconView *parent, QIconViewItem *after, const QString &text, const QPixmap &icon )
     : view( parent ), itemText( text ), itemIcon( new QPixmap( icon ) ),
       prev( 0 ), next( 0 ), allow_rename( FALSE ), allow_drag( TRUE ), allow_drop( TRUE ),
-      selected( FALSE ), selectable( TRUE ), renameBox( 0 )
+      selected( FALSE ), selectable( TRUE ), renameBox( 0 ), nmScale( 10 )
 {
     init( after );
 }
@@ -1236,6 +1236,19 @@ void QIconViewItem::setSelected( bool s, bool cb )
 void QIconViewItem::setSelectable( bool enable )
 {
     selectable = (uint)enable;
+}
+
+/*!
+  \internal
+  np1501 vendor: set the NM scale factor. Valid range 1..16;
+  out-of-range values are replaced by 11.
+*/
+void QIconViewItem::setNMScale( unsigned int s )
+{
+    if ( s - 1 < 16 )
+	nmScale = s;
+    else
+	nmScale = 11;
 }
 
 /*!
