@@ -571,7 +571,7 @@ void QVNCServer::setEncodings()
 	    enc = ntohl( enc );
 	    if ( enc == 5 )
 		supportHextile = TRUE;
-	    qDebug( "Can do %d", enc );
+	    // np1501 vendor: removed qDebug("Can do %d")
 	}
 	handleMsg = FALSE;
 	encodingsPending = 0;
@@ -834,11 +834,13 @@ void QVNCServer::sendRaw()
 		    qvnc_screen->deviceHeight()-1 );
     }
 
-    char tmp = 0;
-    client->writeBlock( &tmp, 1 ); // msg type
-    client->writeBlock( &tmp, 1 ); // padding
+    // np1501 vendor: single 4-byte message header (was 3 writeBlocks)
+    char hdr4[4] = { 0 };
+    hdr4[0] = 0; // msg type
+    hdr4[1] = 0; // padding
     Q_UINT16 count = htons( rgn.rects().count() );
-    client->writeBlock( (char *)&count, 2 );
+    memcpy( hdr4+2, (char *)&count, 2 );
+    client->writeBlock( hdr4, 4 );
 
     if ( rgn.rects().count() ) {
 	for ( unsigned int idx = 0; idx < rgn.rects().count(); idx++ ) {
@@ -847,18 +849,28 @@ void QVNCServer::sendRaw()
 	    rect.y = rgn.rects()[idx].y();
 	    rect.w = rgn.rects()[idx].width();
 	    rect.h = rgn.rects()[idx].height();
-	    rect.write( client );
 
-	    Q_UINT32 encoding = htonl(0);	// raw encoding
-	    client->writeBlock( (char *)&encoding, 4 );
+	    // np1501 vendor: rect + raw encoding in one 12-byte write
+	    Q_UINT16 hdr12[6];
+	    Q_UINT16 *hp = (Q_UINT16 *)hdr12;
+	    hp[0] = htons( rect.x );
+	    hp[1] = htons( rect.y );
+	    hp[2] = htons( rect.w );
+	    hp[3] = htons( rect.h );
+	    hp[4] = 0;
+	    hp[5] = 0;	// raw encoding
+	    client->writeBlock( (char *)hdr12, 12 );
 
-	    int pixel;
+	    // np1501 vendor: RGB565 wire format, 2 bytes per pixel
 	    for ( int i = rect.y; i < rect.y+rect.h; i++ ) {
 		uchar *data = qvnc_screen->base() + i * qvnc_screen->linestep() +
-				rect.x * qvnc_screen->depth() / 8;
+				rect.x * 4;
 		for ( int j = 0; j < rect.w; j++ ) {
-		    pixel = getPixel( &data );
-		    client->writeBlock( (char *)&pixel, pixelFormat.bitsPerPixel/8);
+		    uint p = *(uint *)data;
+		    ushort px = ((p & 0xf8) >> 3) | ((p & 0xfc00) >> 5)
+				      | ((p & 0xf80000) >> 8);
+		    client->writeBlock( (char *)&px, 2 );
+		    data += 4;
 		}
 	    }
 	}
