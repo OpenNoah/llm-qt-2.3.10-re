@@ -4106,13 +4106,24 @@ bool QWidget::event( QEvent *e )
 			}
 		}
 #endif
-		if ( k->isAccepted() || w->isTopLevel() )
+		if ( k->isAccepted() && w->isTopLevel() )
 		    break;
-		w = w->parentWidget();
-
-		// default to accept. widgets should explicitly ignore if they 
-		// don't handle the event
-		k->accept();
+		if ( !k->isAccepted() && !w->isTopLevel() ) {
+		    w = w->parentWidget();
+		    if ( !w )
+			break;
+		    // default to accept. widgets should explicitly ignore if they 
+		    // don't handle the event
+		    k->accept();
+		    continue;
+		}
+		// np1501 vendor: F-key filtering for key events accepted by a
+		// child widget or rejected by a top-level one
+		if ( k->key() == Key_F32 )
+		    return FALSE;
+		if ( k->key() < Key_F1 )
+		    break;
+		return k->key() >= Key_F21;
 	    }
 #ifdef QT_KEYPAD_MODE
 	    // available on all modes
