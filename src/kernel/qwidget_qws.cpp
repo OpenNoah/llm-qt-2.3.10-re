@@ -910,6 +910,8 @@ void QWidget::raise()
 		al = a;
 	}
 	qwsDisplay()->setAltitude( winId(), al, TRUE);
+	// np1500 vendor: track whether any visible child got raised
+	bool raised = TRUE;
 	if ( childObjects ) {
 	    QObjectListIt it(*childObjects);
 	    QObject* o;
@@ -926,18 +928,18 @@ void QWidget::raise()
 	    QWidgetListIt wit(toraise);
 	    while ((w=wit.current())) {
 		if ( w->isVisible() ) {
-		    bool wastool = w->testWFlags( WStyle_Tool );
-		    w->setWFlags( WStyle_Tool ); // avoid setActiveWindow flicker
+		    // np1500 vendor: no Tool-flag juggling - children
+		    // activate themselves through their own raise()
 		    w->raise();
-		    if ( !wastool ) {
-			w->clearWFlags( WStyle_Tool );
-			act = w;
-		    }
+		    act = w;
+		    raised = FALSE;
 		}
 		++wit;
 	    }
 	}
-	if ( act )
+	// np1500 vendor: re-activate this widget only if no child raised,
+	// and only when it is a top-level window
+	if ( act && raised && act->isTopLevel() )
 	    act->setActiveWindow();
     } else if ( p ) {
 	p->setChildrenAllocatedDirty( geometry(), this );

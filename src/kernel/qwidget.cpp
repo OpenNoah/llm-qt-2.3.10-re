@@ -2652,15 +2652,16 @@ bool QWidget::hasFocus() const
 
 // vendor np1500: system hide/show state (QPE "sysHide" support).
 // NOTE: vendor binary toggles the flag in BOTH sysHide() and sysShow()
-// (identical xori codegen) — reproduced as-is.
+// with a word-level XOR of bit 13 (flag word @+64) - reproduced as-is;
+// the bitfield assignment form compiles 2x larger (extract/insert vs xor).
 void QWidget::sysHide()
 {
-    in_sys_hide = !in_sys_hide;
+    *(Q_UINT32 *)((char *)this + 64) ^= 0x2000;
 }
 
 void QWidget::sysShow()
 {
-    in_sys_hide = !in_sys_hide;
+    *(Q_UINT32 *)((char *)this + 64) ^= 0x2000;
 }
 
 bool QWidget::isSysHide() const
