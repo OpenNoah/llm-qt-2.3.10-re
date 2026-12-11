@@ -244,7 +244,7 @@ void QWSManager::mouseReleaseEvent(QMouseEvent *e)
 {
     managed->releaseMouse();
     if (e->button() == Qt::LeftButton) {
-	handleMove();
+	// np1501 vendor: handleMove() removed (dead in vendor build)
 	mousePos = e->globalPos();
 	QWSDecoration::Region rgn = pointInRegion(e->globalPos());
 	QWSDecoration::Region activatedRegion = activeRegion;
@@ -315,7 +315,7 @@ void QWSManager::mouseMoveEvent(QMouseEvent *e)
     dx = g.x() - mousePos.x();
     dy = g.y() - mousePos.y();
 
-    handleMove();
+    // np1501 vendor: handleMove() removed (dead in vendor build)
 
     // button regions
     QWSDecoration::Region r = pointInRegion(e->globalPos());
