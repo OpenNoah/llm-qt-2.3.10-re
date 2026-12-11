@@ -394,7 +394,7 @@ static const QWSServer::KeyMap keyM[] = {
     {   Qt::Key_Alt,        0xffff  , 0xffff  , 0xffff  },
     {   Qt::Key_Space,      ' '     , ' '     , 0xffff  },
     {   Qt::Key_CapsLock,   0xffff  , 0xffff  , 0xffff  },
-    {   Qt::Key_F1,     0xffff  , 0xffff  , 0xffff  },
+    {   Qt::Key_Menu,   0xffff  , 0xffff  , 0xffff  },  // np1501 vendor: scan 0x3b = MENU key (was Key_F1)
     {   Qt::Key_F2,     0xffff  , 0xffff  , 0xffff  },  // 60
     {   Qt::Key_F3,     0xffff  , 0xffff  , 0xffff  },
     {   Qt::Key_F4,     0xffff  , 0xffff  , 0xffff  },
@@ -436,8 +436,8 @@ static const QWSServer::KeyMap keyM[] = {
     {   Qt::Key_F11,        0xffff  , 0xffff  , 0xffff  },
     {   Qt::Key_F12,        0xffff  , 0xffff  , 0xffff  },
 #endif
-    {   Qt::Key_unknown,    0xffff  , 0xffff  , 0xffff  },
-    {   Qt::Key_unknown,    0xffff  , 0xffff  , 0xffff  }, // 90
+    {   Qt::Key_F31,    0xffff  , 0xffff  , 0xffff  },  // np1501 vendor: scan 0x59 (was unknown)
+    {   Qt::Key_F32,    0xffff  , 0xffff  , 0xffff  },  // np1501 vendor: scan 0x5a (was unknown) // 90
     {   Qt::Key_unknown,    0xffff  , 0xffff  , 0xffff  },
     {   Qt::Key_unknown,    0xffff  , 0xffff  , 0xffff  },
     {   Qt::Key_unknown,    0xffff  , 0xffff  , 0xffff  },
@@ -555,12 +555,12 @@ public:
     void restoreLeds();
     
 private:
+    // np1501 vendor: extra bool @0x24 = ctor arg (shiftInit), never
+    // toggled; gates doKey symbol remap (metaKey && shift)
+    bool metaKey;
     bool shift;
     bool alt;
     bool ctrl;
-    // np1501 vendor: extra bool member before caps (@0x27; toggled in
-    // doKey, consulted in modifier combos — full doKey RE pending)
-    bool metaKey;
 #if defined(QT_QWS_SL5XXX)
     bool meta;
     bool fn;
@@ -749,10 +749,10 @@ void qwsRestoreKeyboardLeds()
 QWSPC101KeyboardHandler::QWSPC101KeyboardHandler(bool shiftInit)
 {
     // np1501 vendor: store order = bytes 0x24-0x28 then ints 0x2c/0x34/0x38
-    shift = shiftInit;
+    metaKey = shiftInit;
+    shift = false;
     alt   = false;
     ctrl  = false;
-    metaKey = false;
     caps = FALSE;
 #ifndef QT_QWS_USE_KEYCODES
     extended = 0;
@@ -818,9 +818,10 @@ void QWSPC101KeyboardHandler::doKey(uchar code)
 	&& !ipaq_return_pressed
 #endif
 	) {
-	// extended
-	extended = 1;
-	return;
+	// np1501 vendor: 0xe0 no longer latches extended — plain release
+	// prefix; the release flag + 0x7f mask are applied by the
+	// (code & 0x80) block below (224 has bit 7 set)
+	release = true;
     }
     else if (code == 225) {
     	// extended 2
@@ -839,6 +840,17 @@ void QWSPC101KeyboardHandler::doKey(uchar code)
 	release = true;
 	code &= 0x7f;
     }
+
+    // np1501 vendor: arrow keys -> QPE-style scan codes (keyMap
+    // 0x67/0x69/0x6a/0x6c -> Key_Up/Key_Left/Key_Right/Key_Down)
+    if (code == 0x48)
+	code = 0x67;
+    else if (code == 0x4b)
+	code = 0x69;
+    else if (code == 0x4d)
+	code = 0x6a;
+    else if (code == 0x50)
+	code = 0x6c;
 
 #ifndef QT_QWS_USE_KEYCODES
     if (extended == 1) {
@@ -1175,6 +1187,41 @@ void QWSPC101KeyboardHandler::doKey(uchar code)
 	bool repeat = FALSE;
 	if (prevuni == unicode && prevkey == keyCode && !release)
 	    repeat = TRUE;
+
+	// np1501 vendor: symbol remap when metaKey && shift
+	// (education keyboard prints symbols on the letter keys)
+	if (metaKey && shift) {
+	    switch (keyCode) {
+	    case 0x41: keyCode = 0x21; unicode = 0x21; break;	// A -> !
+	    case 0x42: keyCode = 0x3a; unicode = 0x3a; break;	// B -> :
+	    case 0x43: keyCode = 0x2f; unicode = 0x2f; break;	// C -> /
+	    case 0x44: keyCode = 0x23; unicode = 0x23; break;	// D -> #
+	    case 0x45: keyCode = 0x33; unicode = 0x33; break;	// E -> 3
+	    case 0x46: keyCode = 0x25; unicode = 0x25; break;	// F -> %
+	    case 0x47: keyCode = 0x2c; unicode = 0x2c; break;	// G -> ,
+	    case 0x48: keyCode = 0x2e; unicode = 0x2e; break;	// H -> .
+	    case 0x49: keyCode = 0x38; unicode = 0x38; break;	// I -> 8
+	    case 0x4a: keyCode = 0x2a; unicode = 0x2a; break;	// J -> *
+	    case 0x4b: keyCode = 0x28; unicode = 0x28; break;	// K -> (
+	    case 0x4c: keyCode = 0x29; unicode = 0x29; break;	// L -> )
+	    case 0x4d: keyCode = 0x5c; unicode = 0x5c; break;	// M -> backslash
+	    case 0x4e: keyCode = 0x3b; unicode = 0x3b; break;	// N -> ;
+	    case 0x4f: keyCode = 0x39; unicode = 0x39; break;	// O -> 9
+	    case 0x50: keyCode = 0x30; unicode = 0x30; break;	// P -> 0
+	    case 0x51: keyCode = 0x31; unicode = 0x31; break;	// Q -> 1
+	    case 0x52: keyCode = 0x34; unicode = 0x34; break;	// R -> 4
+	    case 0x53: keyCode = 0x40; unicode = 0x40; break;	// S -> @
+	    case 0x54: keyCode = 0x35; unicode = 0x35; break;	// T -> 5
+	    case 0x55: keyCode = 0x37; unicode = 0x37; break;	// U -> 7
+	    case 0x56: keyCode = 0x3f; unicode = 0x3f; break;	// V -> ?
+	    case 0x57: keyCode = 0x32; unicode = 0x32; break;	// W -> 2
+	    case 0x58: keyCode = 0x3e; unicode = 0x3e; break;	// X -> >
+	    case 0x59: keyCode = 0x36; unicode = 0x36; break;	// Y -> 6
+	    case 0x5a: keyCode = 0x3c; unicode = 0x3c; break;	// Z -> <
+	    case 0x1003: keyCode = 0x1033; unicode = 0xffff; break; // Backspace -> F4
+	    case 0x1024: keyCode = 0x1032; unicode = 0xffff; break; // CapsLock  -> F3
+	    }
+	}
 
 	processKeyEvent( unicode, keyCode, modifiers, !release, repeat );
 
