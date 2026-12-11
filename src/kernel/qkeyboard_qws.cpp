@@ -546,7 +546,7 @@ class QWSPC101KeyboardHandler : public QWSKeyboardHandler
 {
     Q_OBJECT
 public:
-    QWSPC101KeyboardHandler();
+    QWSPC101KeyboardHandler(bool shiftInit);
     virtual ~QWSPC101KeyboardHandler();
 
     void doKey(uchar scancode);
@@ -558,6 +558,9 @@ private:
     bool shift;
     bool alt;
     bool ctrl;
+    // np1501 vendor: extra bool member before caps (@0x27; toggled in
+    // doKey, consulted in modifier combos — full doKey RE pending)
+    bool metaKey;
 #if defined(QT_QWS_SL5XXX)
     bool meta;
     bool fn;
@@ -619,7 +622,7 @@ class QWSUsbKeyboardHandler : public QWSPC101KeyboardHandler
 {
     Q_OBJECT
 public:
-    QWSUsbKeyboardHandler(const QString& device);
+    QWSUsbKeyboardHandler(const QString& device, bool ttyMode);
     virtual ~QWSUsbKeyboardHandler();
 
 private slots:
@@ -743,17 +746,19 @@ void qwsRestoreKeyboardLeds()
 
 
 
-QWSPC101KeyboardHandler::QWSPC101KeyboardHandler()
+QWSPC101KeyboardHandler::QWSPC101KeyboardHandler(bool shiftInit)
 {
-    shift = false;
+    // np1501 vendor: store order = bytes 0x24-0x28 then ints 0x2c/0x34/0x38
+    shift = shiftInit;
     alt   = false;
     ctrl  = false;
+    metaKey = false;
+    caps = FALSE;
 #ifndef QT_QWS_USE_KEYCODES
     extended = 0;
 #endif
     prevuni = 0;
     prevkey = 0;
-    caps = FALSE;
 #if defined(QT_QWS_SL5XXX)
     meta = FALSE;
     fn = FALSE;
@@ -1191,6 +1196,7 @@ void QWSPC101KeyboardHandler::doKey(uchar code)
 //
 
 QWSTtyKeyboardHandler::QWSTtyKeyboardHandler(const QString& device)
+    : QWSPC101KeyboardHandler(FALSE)
 {
     kbdFD=open(device.isEmpty() ? "/dev/tty0" : device.latin1(), O_RDWR | O_NDELAY, 0);
 
@@ -1270,6 +1276,7 @@ typedef struct {
 } SamsungKeypadInput;
 
 QWSSamsungKeypadHandler::QWSSamsungKeypadHandler(const QString& device)
+    : QWSPC101KeyboardHandler(FALSE)
 {
     kbdFD=open(device.isEmpty() ? "/dev/keypad/0" : device.latin1(), O_RDONLY, 0);
     if( kbdFD < 0 )
@@ -1331,7 +1338,8 @@ void QWSSamsungKeypadHandler::readKeyboardData()
 
 /* USB driver */
 
-QWSUsbKeyboardHandler::QWSUsbKeyboardHandler(const QString& device)
+QWSUsbKeyboardHandler::QWSUsbKeyboardHandler(const QString& device, bool ttyMode)
+    : QWSPC101KeyboardHandler(ttyMode)
 {
     lastPress = 0;
     fd = ::open(device.isEmpty()?"/dev/input/event0":device.latin1(),O_RDONLY, 0);
@@ -1411,21 +1419,33 @@ void QWSUsbKeyboardHandler::readKeyboardData()
     else
 #endif
     {
-	int key=event.code;
-	if(key==103) {
+	// np1501 vendor: packed {type,code} filter — skip EV_SW/1, MSC_SCAN,
+	// SYN_REPORT; code kept in a register local through the chain (vendor
+	// ori/andi on register, no struct writeback)
+	unsigned int typecode = *(unsigned int *)&event.type;
+	if ( typecode == 0x10011 || typecode == 0x40004 || typecode == 0 )
+	    return;
+	unsigned short code = event.code;
+	if ( code == 0x1c ) {
+	    // vendor: KEY_ENTER remapped to 0x60, then falls to doKey tail
+	    code = 0x60;
+	} else if ( code == 103 ) {
 	    processKeyEvent( 0, Qt::Key_Up, 0, event.value!=0, false );
-	} else if(key==106) {
+	    return;
+	} else if ( code == 106 ) {
 	    processKeyEvent( 0, Qt::Key_Right, 0, event.value!=0, false  );
-	} else if(key==108) {
+	    return;
+	} else if ( code == 108 ) {
 	    processKeyEvent( 0, Qt::Key_Down, 0, event.value!=0, false );
-	} else if(key==105) {
+	    return;
+	} else if ( code == 105 ) {
 	    processKeyEvent( 0, Qt::Key_Left, 0, event.value!=0, false );
-	} else {
-	    if(event.value==0) {
-		key=key | 0x80;
-	    }
-	    doKey(key);
+	    return;
 	}
+	// shared tail (vendor: ori a1,0x80 / andi a1,0xff / doKey)
+	if ( event.value == 0 )
+	    code |= 0x80;
+	doKey( code & 0xff );
     }
 }
 
@@ -1759,22 +1779,31 @@ QWSKeyboardHandler *QWSServer::newKeyboardHandler( const QString &spec )
     }
 
     if ( type == "Buttons" ) {
+        // np1501 vendor: per-type puts() markers (exact strings in vendor .rodata)
+        puts("the keyboard is ----------Buttons-------------------");
 #if defined(QT_QWS_YOPY)
 	handler = new QWSyopyButtonsHandler();
 #elif defined(QT_QWS_CASSIOPEIA)
 	handler = new QWSVr41xxButtonsHandler();
 #endif
     } else if ( type == "QVFbKeyboard" ) {
+        puts("the keyboard is ----------QVFbKeyboard-------------------");
 	handler = new QWSVFbKeyboardHandler();
     } else if ( type == "USB" ) {
-	handler = new QWSUsbKeyboardHandler(device);
+        puts("the keyboard is ----------USB-------------------");
+	handler = new QWSUsbKeyboardHandler(device, FALSE);
     } else if ( type == "TTY" ) {
-	handler = new QWSTtyKeyboardHandler(device);
+        // np1501 vendor: TTY routed to the Usb handler with ttyMode=TRUE;
+        // QWSTtyKeyboardHandler kept but never constructed (like vendor)
+        puts("the keyboard is ----------TTY-------------------");
+	handler = new QWSUsbKeyboardHandler(device, TRUE);
     } 
     else if( type == "Samsung" )  {
+        puts("the keyboard is ----------Samsung-------------------");
 	handler = new QWSSamsungKeypadHandler(device);
     } 
     else {
+        puts("the keyboard is ----------unsupported-------------------");
 	qWarning( "Keyboard type %s:%s unsupported", spec.latin1(), device.latin1() );
     }
 
