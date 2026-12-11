@@ -63,7 +63,10 @@ public:
 
     static QToolButton * whatsThisButton( QWidget * parent );
 
-    static void enterWhatsThisMode();
+    static void enterWhatsThisMode( bool enableFilter, int step );
+
+    // np1501 vendor: WhatsThis auto-scroll step
+    static int moveStep;
     static bool inWhatsThisMode();
     static void leaveWhatsThisMode( const QString& = QString::null, const QPoint& pos = QCursor::pos() );
 

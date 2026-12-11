@@ -1515,7 +1515,7 @@ void QPopupMenu::keyPressEvent( QKeyEvent *e )
 	mi = mitems->at( actItem );
 	if ( !mi->whatsThis().isNull() ){
 	    if ( !QWhatsThis::inWhatsThisMode() )
-		QWhatsThis::enterWhatsThisMode();
+		QWhatsThis::enterWhatsThisMode( TRUE, 0 );
 	    QRect r( itemGeometry( actItem) );
 	    QWhatsThis::leaveWhatsThisMode( mi->whatsThis(), mapToGlobal( r.bottomLeft()) );
 	}

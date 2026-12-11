@@ -345,9 +345,17 @@ bool QWhatsThisPrivate::eventFilter( QObject * o, QEvent * e )
 	return FALSE;
 
     if ( o == whatsThat ) {
+	// np1501 vendor: also swallow Release/KeyRelease/Leave/Hide, and
+	// nudge-move the tip widget by moveStep before hiding it
 	if (e->type() == QEvent::MouseButtonPress  ||
-	    e->type() == QEvent::KeyPress ) {
+	    e->type() == QEvent::KeyPress ||
+	    e->type() == QEvent::MouseButtonRelease ||
+	    e->type() == QEvent::KeyRelease ||
+	    e->type() == QEvent::Leave ||
+	    e->type() == QEvent::Hide ) {
+	    whatsThat->move( whatsThat->x(), whatsThat->y() - QWhatsThis::moveStep );
 	    whatsThat->hide();
+	    whatsThat->move( whatsThat->x(), whatsThat->y() + QWhatsThis::moveStep );
 	    return TRUE;
 	}
 #ifdef _WS_QWS_
@@ -830,15 +838,21 @@ QString QWhatsThis::text( const QPoint & )
 \sa inWhatsThisMode(), leaveWhatsThisMode()
 */
 
-void QWhatsThis::enterWhatsThisMode()
+int QWhatsThis::moveStep;   // np1501 vendor
+
+void QWhatsThis::enterWhatsThisMode( bool enableFilter, int step )
 {
+    // np1501 vendor: moveStep = step
+    moveStep = step;
     QWhatsThisPrivate::setUpWhatsThis();
     if ( wt->state == QWhatsThisPrivate::Inactive ) {
 #ifndef QT_NO_CURSOR
 	QApplication::setOverrideCursor( *wt->cursor, FALSE );
 #endif
 	wt->state = QWhatsThisPrivate::Waiting;
-	qApp->installEventFilter( wt );
+	// np1501 vendor: installEventFilter conditional on enableFilter
+	if ( enableFilter )
+	    qApp->installEventFilter( wt );
     }
 }
 

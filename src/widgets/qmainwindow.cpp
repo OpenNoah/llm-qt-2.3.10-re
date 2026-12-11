@@ -2713,7 +2713,7 @@ void QMainWindow::triggerLayout( bool deleteLayout )
 void QMainWindow::whatsThis()
 {
 #ifndef QT_NO_WHATSTHIS
-    QWhatsThis::enterWhatsThisMode();
+    QWhatsThis::enterWhatsThisMode( TRUE, 0 );
 #endif
 }
 
