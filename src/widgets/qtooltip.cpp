@@ -395,15 +395,9 @@ bool QTipManager::eventFilter( QObject *obj, QEvent *e )
     // with that out of the way, let's get down to action
 
     switch( e->type() ) {
+    // np1500 vendor: touch device - tip shows on PRESS, not hover;
+    // MouseMove/Leave/Hide/Destroy cases removed
     case QEvent::MouseButtonPress:
-    case QEvent::MouseButtonRelease:
-    case QEvent::MouseButtonDblClick:
-    case QEvent::KeyPress:
-    case QEvent::KeyRelease:
-	// input - turn off tool tip mode
-	hideTipAndSleep();
-	break;
-    case QEvent::MouseMove:
 	{ // a whole scope just for one variable
 	    QMouseEvent * m = (QMouseEvent *)e;
 	    QPoint mousePos = w->mapFromGlobal( m->globalPos() );
@@ -415,8 +409,9 @@ bool QTipManager::eventFilter( QObject *obj, QEvent *e )
 	    }
 
 	    wakeUp.stop();
-	    if ( m->state() == 0 &&
-		    mousePos.x() >= 0 && mousePos.x() < w->width() &&
+	    // np1500 vendor: touch device - state() check removed from the
+	    // main (bounds) condition; tip shows on press regardless of button
+	    if ( mousePos.x() >= 0 && mousePos.x() < w->width() &&
 		    mousePos.y() >= 0 && mousePos.y() < w->height() ) {
 		if ( label && label->isVisible() ) {
 		    return FALSE;
@@ -441,11 +436,12 @@ bool QTipManager::eventFilter( QObject *obj, QEvent *e )
 	    }
 	}
 	break;
-    case QEvent::Leave:
-    case QEvent::Hide:
-    case QEvent::Destroy:
-	if ( w == widget )
-	    hideTip();
+    case QEvent::MouseButtonRelease:
+    case QEvent::MouseButtonDblClick:
+    case QEvent::KeyPress:
+    case QEvent::KeyRelease:
+	// input - turn off tool tip mode
+	hideTipAndSleep();
 	break;
     default:
 	break;
