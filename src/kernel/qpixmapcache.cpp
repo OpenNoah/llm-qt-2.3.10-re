@@ -123,7 +123,7 @@ void cleanup_pixmap_cache();
 
 #ifdef THROW_AWAY_UNUSED_PAGES
 # include <sys/mman.h> // madvise
-# define PAGE_SIZE		getpagesize()
+# define PAGE_SIZE		4096 // np1501 vendor: constant page size (no getpagesize call)
 # define PAGE_MASK		(~(PAGE_SIZE-1))
 # define PAGE_ALIGN(addr)	(((addr)+PAGE_SIZE-1)&PAGE_MASK)
 #endif // THROW_AWAY_UNUSED_PAGES 
