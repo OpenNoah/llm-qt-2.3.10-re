@@ -1255,7 +1255,8 @@ void QPopupMenu::mouseReleaseEvent( QMouseEvent *e )
 
     int item = itemAtPos( e->pos() );
     if ( item == -1 ) {
-	if ( !rect().contains( e->pos() ) && tryMenuBar(e) )
+	// np1501 vendor: tryMenuBar(e) removed from the release path
+	if ( !rect().contains( e->pos() ) )
 	    return;
     }
     if ( actItem >= 0 ) {			// selected menu item!

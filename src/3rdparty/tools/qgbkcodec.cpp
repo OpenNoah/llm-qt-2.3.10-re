@@ -456,10 +456,9 @@ QString QGbkCodec::toUnicode(const char* chars, int len) const
 		i += 2;
 		if ( IsFirstByte(c2) && IsSecondByte(c3) ) {
 		    uint code = (c2 << 8) | c3;
-		    if ( code - 0x8140 < 0xc31 )
-			result += QValidChar( __np1000_ghy_gbk_to_ucs[(c2 - 0x81)*191 + (c3 - 0x40)] );
-		    else
-			result += QChar::replacement;
+		    // np1501 vendor: range check folded into the QValidChar ternary
+		    result += QValidChar( (code - 0x8140 < 0xc31) ?
+			__np1000_ghy_gbk_to_ucs[(c2 - 0x81)*191 + (c3 - 0x40)] : 0 );
 		}
 	    } else {
 		result += QChar::replacement;
