@@ -815,12 +815,12 @@ void QWSDisplayData::fillQueue()
 		    ++it;
 		    if (qe->type == QWSEvent::Focus) {
 			QWSFocusEvent *ofe = (QWSFocusEvent *)qe;
-			if (ofe->simpleData.window == focusWin
-			    || ofe->simpleData.get_focus == TRUE)
+			// np1501 vendor: get_focus clause removed
+			if (ofe->simpleData.window == focusWin)
 			    queue.removeRef(qe);
 		    }
 		}
-		queue.prepend(e);
+		queue.append(e); // np1501 vendor: prepend -> append
 		focusWin = 0;
 	    } else {
 		queue.append(e);
