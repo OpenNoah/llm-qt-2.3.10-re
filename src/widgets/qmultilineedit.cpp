@@ -802,8 +802,8 @@ void QMultiLineEdit::paintCell( QPainter *painter, int row, int )
 	x += wcell - wrow;
     p.drawText( x,  yPos, cellWidth()-d->lr_marg-x, cellHeight(),
 		d->align == AlignLeft?ExpandTabs:0, s );
-    if ( !r->newline && BREAK_WITHIN_WORDS )
-	p.drawPixmap( x + wrow - d->lr_marg - d->marg_extra, yPos, d->arrow );
+    // np1501 vendor: word-wrap arrow drawPixmap removed (no [d+44] wrappolicy
+    // check, no d->arrow blit anywhere in vendor paintCell)
 #if 0
     if ( r->newline )
 	p.drawLine( d->lr_marg,  yPos+cellHeight()-2, cellWidth() - d->lr_marg, yPos+cellHeight()-2);
