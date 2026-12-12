@@ -1344,7 +1344,7 @@ void QTable::paintCell( QPainter* p, int row, int col,
 void QTable::paintFocus( QPainter *p, const QRect &cr )
 {
     QRect focusRect( 0, 0, cr.width(), cr.height() );
-    p->setPen( QPen( black, 1 ) );
+    p->setPen( QPen( colorGroup().foreground(), 1 ) ); // np1501 vendor: black -> colorGroup foreground
     p->setBrush( NoBrush );
     bool focusEdited = FALSE;
     if ( edMode != NotEditing &&

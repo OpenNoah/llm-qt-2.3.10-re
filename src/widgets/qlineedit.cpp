@@ -841,8 +841,7 @@ void QLineEdit::qcopReceive( const QCString &msg, const QByteArray &data )
 	return;
     const char *m = msg.data();
     if ( m && !strcmp( "setCurInputMethod(unsigned short)", m ) ) {
-	QByteArray arr( data );
-	QDataStream ds( arr, IO_ReadOnly );
+	QDataStream ds( data, IO_ReadOnly ); // np1501 vendor: no arr temp (by-value copy from data)
 	ds >> curInputMethod;
 	bChooseIME = FALSE;
     } else if ( m && !strcmp( "chooseIME()", m ) ) {
