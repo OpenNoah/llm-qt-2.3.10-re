@@ -556,7 +556,13 @@ private:
     void	 checkChildrenDnd();
 #endif
 
-    int          qt_vendor_reserved; // vendor np1500: zero-init in ctors; no libqte users found — TODO identify
+public:
+    /* vendor np1500 addition: zero-init in QWidget ctor (BYTE store —
+       libqte ctor does `sb zero,48`), read by libqpe
+       QPEManager::eventFilter (lbu w+48: Close-region whats-this picks
+       "Click to back to the prev window." when set). */
+    bool         qt_vendor_reserved;
+private:
     WId		 winid;
     uint	 widget_state;
     uint	 widget_flags;
