@@ -2148,8 +2148,8 @@ QWSMouseHandler* QWSServer::newMouseHandler(const QString& spec)
 #ifndef QT_NO_QWS_MOUSE_AUTO
 	case Auto:
 	    handler = new QAutoMouseHandler();
-	    // np1501 vendor: per-case debug markers (strings in vendor .rodata)
-	    qDebug("*******  case Auto : QT_NO_QWS_MOUSE_AUTO  ****");
+	    // np1501 vendor: per-case debug markers (strings in vendor .rodata); puts (stdout)
+	    puts("*******  case Auto : QT_NO_QWS_MOUSE_AUTO  ****");
 	    break;
 #endif
 
@@ -2159,22 +2159,22 @@ QWSMouseHandler* QWSServer::newMouseHandler(const QString& spec)
 	case Microsoft:
 	case BusMouse:
 	    handler = new QWSMouseHandlerPrivate( mouseProtocol, mouseDev );
-	    qDebug("*******  case : QT_NO_QWS_MOUSE_PC  ****");
+	    puts("*******  case : QT_NO_QWS_MOUSE_PC  ****");
 	    break;
 #endif
 
 #ifndef QT_NO_QWS_VFB
 	case QVFBMouse:
 	    handler = new QVFbMouseHandlerPrivate( mouseProtocol, mouseDev );
-	    qDebug("*******  case : QT_NO_QWS_MOUSE_VFB  ****");
+	    puts("*******  case : QT_NO_QWS_MOUSE_VFB  ****");
 	    break;
 #endif
 
 	// np1501 vendor: TPanel unconditionally => NP1000T handler
 	case TPanel:
-	    qDebug("*******  case : QT_QWS_NP1000  ****");
+	    puts("*******  case : QT_QWS_NP1000  ****");
 	    handler = new QNP1000TPanelHandlerPrivate(mouseProtocol,mouseDev);
-	    qDebug("*******  case : QT_QWS_OTHER  ****");
+	    puts("*******  case : QT_QWS_OTHER  ****");
 	    break;
 
 	default:

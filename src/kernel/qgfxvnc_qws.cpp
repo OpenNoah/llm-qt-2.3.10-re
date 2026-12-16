@@ -453,7 +453,8 @@ void QVNCServer::readClient()
 	    if ( client->bytesAvailable() >= 1 ) {
 		Q_UINT8 shared;
 		client->readBlock( (char *) &shared, 1 );
-		qDebug( "Read client init message" );
+		// np1501 vendor: puts (stdout), not qDebug (stderr)
+		puts( "Read client init message" );
 
 		// Server Init msg
 		QRfbServerInit sim;
@@ -533,7 +534,8 @@ void QVNCServer::setPixelFormat()
 	char buf[3];
 	client->readBlock( buf, 3 ); // just padding
 	pixelFormat.read( client );
-	qDebug( "Want format: %d %d %d %d %d %d %d %d %d %d",
+	// np1501 vendor: printf (stdout) with explicit \n, not qDebug
+	printf( "Want format: %d %d %d %d %d %d %d %d %d %d\n",
 	    (int)pixelFormat.bitsPerPixel,
 	    (int)pixelFormat.depth,
 	    (int)pixelFormat.bigEndian,
@@ -546,7 +548,7 @@ void QVNCServer::setPixelFormat()
 	    (int)pixelFormat.blueShift );
 
 	if ( pixelFormat.bitsPerPixel != 16 && pixelFormat.bitsPerPixel != 32 ) {
-	    qDebug( "Cannot handle %d bpp client", pixelFormat.bitsPerPixel );
+	    printf( "Cannot handle %d bpp client\n", pixelFormat.bitsPerPixel );
 	    discardClient();
 	}
 	handleMsg = FALSE;
