@@ -2247,6 +2247,14 @@ void QLineEdit::dragScrollSlot()
 bool QLineEdit::validateAndSet( const QString &newText, int newPos,
 				int newMarkAnchor, int newMarkDrag )
 {
+    // np1501 vendor: over-length input is rejected outright (return FALSE) rather
+    // than truncated. The vendor tests maxLength() < newText.length() before
+    // forceIMEnd (0x32f210: lw newText.d->len @+12; jalr maxLength; sltu; beqz ->
+    // continue, else return FALSE). The truncate() below is then redundant — the
+    // vendor keeps both (maxLength called twice); this reconstruction had dropped
+    // the guard. Only insert()/paste and the IME path can pass over-length text;
+    // the delete/truncate callers (Key_K, del) always pass shorter text.
+    if (maxLength() < newText.length()) return FALSE;
 #ifndef QT_NO_QWS_IM
     forceIMEnd();
 #endif
