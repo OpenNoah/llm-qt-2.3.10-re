@@ -173,7 +173,7 @@ public:
 	memset((char*)result.metrics, 0, sizeof(QGlyphMetrics));
 	result.metrics->bearingx=myface->glyph->metrics.horiBearingX/64;
 	result.metrics->advance=myface->glyph->metrics.horiAdvance/64;
-	result.metrics->bearingy=myface->glyph->metrics.horiBearingY/64;
+	result.metrics->bearingy=(myface->glyph->metrics.horiBearingY+63)/64; // np1501 vendor: rounds up
 
 	result.metrics->linestep=pitch;
 	result.metrics->width=width;
