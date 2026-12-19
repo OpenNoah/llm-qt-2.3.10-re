@@ -897,7 +897,7 @@ void QVNCServer::checkUpdate()
 void QVNCServer::discardClient()
 {
     timer->stop();
-    qDebug( "QVNCServer::discardClient()" );
+    qDebug( "Np1x00 Remote Client Close!" );   // vendor string (vanilla: "QVNCServer::discardClient()")
 }
 
 /*

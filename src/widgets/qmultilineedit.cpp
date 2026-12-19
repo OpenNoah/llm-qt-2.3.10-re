@@ -933,12 +933,12 @@ void QMultiLineEdit::qcopReceive( const QCString &msg, const QByteArray &data )
 {
     if ( !hasFocus() )
 	return;
-    const char *m = msg.data();
-    if ( m && !strcmp( "setCurInputMethod(unsigned short)", m ) ) {
+    // vendor: inline qstrcmp( literal, msg.data() ) (NULL data -> 0 - literal)
+    if ( qstrcmp( "setCurInputMethod(unsigned short)", msg.data() ) == 0 ) {
 	QDataStream ds( data, IO_ReadOnly ); // np1501 vendor: no arr temp (by-value copy from data)
 	ds >> curInputMethod;
 	bChooseIME = FALSE;
-    } else if ( m && !strcmp( "chooseIME()", m ) ) {
+    } else if ( qstrcmp( "chooseIME()", msg.data() ) == 0 ) {
 	bChooseIME = TRUE;
     }
 }
