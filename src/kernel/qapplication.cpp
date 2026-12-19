@@ -1254,7 +1254,7 @@ QFont QApplication::font( const QWidget *w )
 	}
     }
     if ( !app_font ) {
-	app_font = new QFont( "Helvetica" );
+	app_font = new QFont( "noah", 16 );	// vendor NP1501: device font "noah" 16 pt (was "Helvetica" 12)
 	CHECK_PTR( app_font );
     }
     return *app_font;
