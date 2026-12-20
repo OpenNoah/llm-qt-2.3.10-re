@@ -499,7 +499,7 @@ public:
 	    return d->unicode[i];
 	}
 
-    const QChar* unicode() const { return d ? d->unicode : &QChar::null; }
+    const QChar* unicode() const { if ( !d ) return &QChar::null; return d->unicode; } // vendor form (engspirit's -O0 copy)
     const char* ascii() const;
     const char* latin1() const;
     static QString fromLatin1(const char*, int len=-1);
