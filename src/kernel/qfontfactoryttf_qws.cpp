@@ -75,6 +75,10 @@ public:
 	// FT has these in font units
 	funderlinepos = ptsize/200+1;
 	funderlinewidth = ptsize/200+1;
+	// np1500 vendor (QFontFactoryFT::get, the inlined ctor's last store
+	// @0x1e3fcc): the italic flag render() slants by comes from the
+	// requested QFontDef; QRenderedFont's ctor leaves it unset.
+	italic = d.italic;
     }
 
     ~QRenderedFontFT()
