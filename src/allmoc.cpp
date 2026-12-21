@@ -18953,6 +18953,7 @@ QMetaObject* QCalibratedMouseHandler::staticMetaObject()
 }
 
 
+#ifndef QT_NO_QWS_VNC
 const char *QVNCServer::className() const
 {
     return "QVNCServer";
@@ -19039,6 +19040,8 @@ QMetaObject* QVNCServer::staticMetaObject()
     return metaObj;
 }
 
+
+#endif // QT_NO_QWS_VNC
 
 const char *QWSServer::className() const
 {
