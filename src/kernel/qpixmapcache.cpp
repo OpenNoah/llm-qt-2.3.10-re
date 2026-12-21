@@ -536,8 +536,8 @@ QSharedMemoryManager::QSharedMemoryManager()
 	shm->tail.setFree(false);
 	shm->tail.setNextFree(QSMemPtr());
 #ifdef THROW_AWAY_UNUSED_PAGES
-	int freePageStart = PAGE_ALIGN((long)&shm->first + sizeof(QSMemNode));
-	int freePagesLength = PAGE_ALIGN((long)&shm->tail) - freePageStart;
+	long freePageStart = PAGE_ALIGN((long)&shm->first + sizeof(QSMemNode));
+	long freePagesLength = PAGE_ALIGN((long)&shm->tail) - freePageStart;
 	if ( freePagesLength ) {
 # ifdef DEBUG_SHARED_MEMORY_CACHE
 	    qDebug("Initially marking free pages as not needed");
@@ -770,8 +770,8 @@ void QSharedMemoryManager::internal_free(QSMemPtr ptr)
     node = newFreeNode->next();
 
 #ifdef THROW_AWAY_UNUSED_PAGES
-    int freePageStart = PAGE_ALIGN((long)newFreeNode+sizeof(QSMemNode));
-    int freePagesLength = PAGE_ALIGN((long)node) - freePageStart;
+    long freePageStart = PAGE_ALIGN((long)newFreeNode+sizeof(QSMemNode));
+    long freePagesLength = PAGE_ALIGN((long)node) - freePageStart;
     if ( freePagesLength ) {
 #ifdef DEBUG_SHARED_MEMORY_CACHE
 	qDebug("Marking pages not needed");
