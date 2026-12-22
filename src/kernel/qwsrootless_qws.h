@@ -1,0 +1,63 @@
+/*
+ * Rootless mode (host builds with NOAH_QWS_ROOTLESS, enabled at run time
+ * with NOAH_QWS_ROOTLESS=1 in the server's and the clients' environment):
+ * every top-level window that is not a popup paints into a surface of its
+ * own instead of the shared screen, so a host front-end can show each one
+ * as a separate window.
+ *
+ *   surface   a SysV shared memory segment twice the screen's width and
+ *             height (the screen's depth), holding the window frame
+ *             (decoration included) at its top-left corner; only the
+ *             frame's part on the screen is painted, as the server
+ *             allocates no more
+ *   group     a surface's window and its popups (WType_Popup, WStyle_Tool:
+ *             menus, tool tips), which paint into the same surface at
+ *             their place relative to it; the server clips windows
+ *             against the windows of their own group only
+ *
+ * The client tells the server about each top-level window through the
+ * window property NOAH_QWS_PROP_SURFACE (NoahSurfaceInfo), set before
+ * each region request.
+ */
+#ifndef QWSROOTLESS_QWS_H
+#define QWSROOTLESS_QWS_H
+
+#ifdef NOAH_QWS_ROOTLESS
+
+#include "qrect.h"
+
+class QWidget;
+
+#define NOAH_QWS_PROP_SURFACE 0x4e51    /* 'NQ' */
+#define NOAH_QWS_SURFACE_MAGIC 0x4e515753 /* 'NQWS' */
+
+struct NoahSurfaceInfo {
+    int magic;          /* NOAH_QWS_SURFACE_MAGIC */
+    int owner;          /* the window whose surface this one paints into
+                           (itself for a surface window) */
+    int shmid;          /* surface window: its segment; else -1 */
+    int transient;      /* a dialog's parent surface window, or 0 */
+    int flags;          /* NOAH_QWS_SURFACE_* */
+    int depth, linestep, width, height;     /* the segment's layout */
+    int fx, fy, fw, fh; /* the frame (requested region's bounds), screen
+                           coordinates */
+    int tx, ty, tw, th; /* the decoration's title area, frame coordinates
+                           (tw 0: none) */
+};
+
+enum {
+    NOAH_QWS_SURFACE_DIALOG = 1,    /* has a parent (transient) */
+    NOAH_QWS_SURFACE_MODAL = 2,
+    NOAH_QWS_SURFACE_POPUP = 4
+};
+
+/* NOAH_QWS_ROOTLESS=1 in the environment */
+bool noah_qws_rootless();
+
+/* Client side: the surface a top-level widget paints into (its own or its
+ * owner's); false if it has none (painting goes to the screen). */
+bool noah_qws_surface( const QWidget *tlw, unsigned char *&data, int &width,
+		       int &height, int &linestep, QPoint &origin );
+
+#endif /* NOAH_QWS_ROOTLESS */
+#endif /* QWSROOTLESS_QWS_H */

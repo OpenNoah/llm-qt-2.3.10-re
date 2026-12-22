@@ -48,6 +48,9 @@
 #include "qwsdisplay_qws.h"
 #include "qgfx_qws.h"
 #include "qwsmanager_qws.h"
+#ifdef NOAH_QWS_ROOTLESS
+#include "qwsrootless_qws.h"
+#endif
 #include "qwsregionmanager_qws.h"
 #include "qinputcontext_p.h"
 
@@ -1769,6 +1772,38 @@ void QWidget::setName( const char *name )
 QGfx * QWidget::graphicsContext(bool clip_children) const
 {
     QGfx * qgfx_qws;
+#ifdef NOAH_QWS_ROOTLESS
+    // Rootless mode: paint into the top-level window's surface, whose
+    // origin is the frame's top-left (qwsrootless_qws.h).
+    unsigned char *sdata;
+    int sw, sh, sls;
+    QPoint so;
+    if ( noah_qws_rootless()
+	 && noah_qws_surface( topLevelWidget(), sdata, sw, sh, sls, so ) ) {
+	qgfx_qws = qt_screen->createGfx( sdata, sw, sh, qt_screen->depth(), sls );
+	QPoint offset = mapToGlobal( QPoint(0,0) );
+	QRegion r;
+	if ( isVisible() && topLevelWidget()->isVisible()
+	     && topLevelWidget()->alloc_region_index >= 0 ) {
+	    r = clip_children ? paintableRegion() : allocatedRegion();
+	    QWSDisplay::grab();
+	    int rgnIdx = topLevelWidget()->alloc_region_index;
+	    const int *rgnRev = qwsDisplay()->regionManager()->revision( rgnIdx );
+	    if ( topLevelWidget()->alloc_region_revision != *rgnRev )
+		r &= qwsDisplay()->regionManager()->region( rgnIdx );
+	    QWSDisplay::ungrab();
+	    r.translate( -so.x(), -so.y() );
+	    r &= QRect( 0, 0, sw, sh );
+	}
+	qgfx_qws->setWidgetDeviceRegion( r );
+	qgfx_qws->setOffset( offset.x() - so.x(), offset.y() - so.y() );
+#ifndef QT_NO_QWS_MANAGER
+	if ( extra && extra->topextra && extra->topextra->qwsManager )
+	    qgfx_qws->setClipRegion( rect() );
+#endif
+	return qgfx_qws;
+    }
+#endif
     qgfx_qws=qwsDisplay()->screenGfx();
     updateGraphicsContext( qgfx_qws, clip_children );
 

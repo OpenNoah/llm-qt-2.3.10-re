@@ -75,6 +75,13 @@
 #include "qsound.h"
 #include "qinterlacestyle.h"
 #include "qinputcontext_p.h"
+#ifdef NOAH_QWS_ROOTLESS
+#include "qwsrootless_qws.h"
+#include "qintdict.h"
+#include "qmap.h"
+#include <sys/ipc.h>
+#include <sys/shm.h>
+#endif
 
 #include <sys/stat.h>
 #include <fcntl.h>
@@ -1128,8 +1135,191 @@ void QWSDisplay::nameRegion(int winId, const QString& n, const QString &c)
 	d->sendCommand( cmd );
 }
 
+#ifdef NOAH_QWS_ROOTLESS
+/* Rootless mode, client side: see qwsrootless_qws.h. */
+
+bool noah_qws_rootless()
+{
+    static int on = -1;
+    if ( on < 0 ) {
+	const char *e = getenv( "NOAH_QWS_ROOTLESS" );
+	on = e && e[0] == '1';
+    }
+    return on;
+}
+
+struct NoahSurface {
+    int shmid;
+    unsigned char *data;
+    int depth, linestep, width, height;
+    QPoint origin;          // the frame's top-left, screen coordinates
+};
+
+static QIntDict<NoahSurface> *noah_surfaces = 0;   // by window id
+static QMap<int,int> *noah_owners = 0;            // popup -> surface window
+static QMap<int,QByteArray> *noah_infos = 0;      // the property last set
+
+static bool noah_popup_like( const QWidget *w )
+{
+    return w->testWFlags( Qt::WType_Popup ) || w->testWFlags( Qt::WStyle_Tool );
+}
+
+// The surface window a top-level widget paints into: itself, or for a
+// popup its parent's (else the active window's) surface window.
+static QWidget *noah_owner( QWidget *tlw, int depth = 0 )
+{
+    if ( !noah_popup_like( tlw ) || depth > 8 )
+	return tlw;
+    QWidget *p = tlw->parentWidget();
+    if ( p && !p->testWFlags( Qt::WType_Desktop ) )
+	return noah_owner( p->topLevelWidget(), depth + 1 );
+    QWidget *a = qApp->activeWindow();
+    if ( a && a != tlw )
+	return noah_owner( a, depth + 1 );
+    return tlw;
+}
+
+static NoahSurface *noah_surface_create( int winId )
+{
+    NoahSurface *s = new NoahSurface;
+    // Twice the screen: a frame may start off the screen (its visible
+    // part then lies further into the surface) and be larger than it.
+    s->depth = qt_screen->depth();
+    s->width = qt_screen->deviceWidth() * 2;
+    s->height = qt_screen->deviceHeight() * 2;
+    s->linestep = qt_screen->linestep() * 2;
+    int size = s->linestep * s->height;
+    s->shmid = shmget( IPC_PRIVATE, size, IPC_CREAT | 0600 );
+    s->data = s->shmid >= 0 ? (unsigned char *)shmat( s->shmid, 0, 0 )
+			    : (unsigned char *)-1;
+    if ( s->data == (unsigned char *)-1 ) {
+	qWarning( "rootless: no surface for window %d", winId );
+	delete s;
+	return 0;
+    }
+    // Freed once the last process detaches (Linux lets others attach
+    // to it until then).
+    shmctl( s->shmid, IPC_RMID, 0 );
+    memset( s->data, 0, size );
+    noah_surfaces->insert( winId, s );
+    return s;
+}
+
+// Before each region request of a top-level window: its surface (a new
+// one for a surface window's first request) and the property telling
+// the server about it.
+static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
+{
+    QWidget *w = QWidget::find( (WId)winId );
+    if ( !w || !w->isTopLevel() )
+	return;
+    if ( !noah_surfaces ) {
+	noah_surfaces = new QIntDict<NoahSurface>;
+	noah_owners = new QMap<int,int>;
+	noah_infos = new QMap<int,QByteArray>;
+    }
+
+    NoahSurfaceInfo info;
+    memset( &info, 0, sizeof(info) );
+    info.magic = NOAH_QWS_SURFACE_MAGIC;
+    info.shmid = -1;
+    QWidget *o = 0;
+    if ( noah_owners->contains( winId ) && ( r.isEmpty() || !w->isVisible() ) )
+	o = QWidget::find( (WId)(*noah_owners)[winId] );   // hiding
+    if ( !o )
+	o = noah_owner( w );
+    if ( o == w ) {
+	NoahSurface *s = noah_surfaces->find( winId );
+	if ( !s && !( s = noah_surface_create( winId ) ) )
+	    return;     // paints to the screen
+	if ( !r.isEmpty() )
+	    s->origin = r.boundingRect().topLeft();
+	info.owner = winId;
+	info.shmid = s->shmid;
+	info.depth = s->depth;
+	info.linestep = s->linestep;
+	info.width = s->width;
+	info.height = s->height;
+	QWidget *p = w->parentWidget();
+	if ( p && !p->testWFlags( Qt::WType_Desktop ) ) {
+	    info.transient = noah_owner( p->topLevelWidget() )->winId();
+	    info.flags |= NOAH_QWS_SURFACE_DIALOG;
+	}
+	if ( w->isModal() )
+	    info.flags |= NOAH_QWS_SURFACE_MODAL;
+    } else {
+	(*noah_owners)[winId] = o->winId();
+	info.owner = o->winId();
+	info.flags |= NOAH_QWS_SURFACE_POPUP;
+    }
+    QRect f = r.boundingRect();
+    info.fx = f.x();
+    info.fy = f.y();
+    info.fw = f.width();
+    info.fh = f.height();
+#ifndef QT_NO_QWS_MANAGER
+    if ( !r.isEmpty() && f != w->geometry() ) {
+	QRect t = QApplication::qwsDecoration().region( w, w->geometry(),
+		QWSDecoration::Title ).boundingRect();
+	if ( t.isValid() ) {
+	    info.tx = t.x() - f.x();
+	    info.ty = t.y() - f.y();
+	    info.tw = t.width();
+	    info.th = t.height();
+	}
+    }
+#endif
+
+    QByteArray data( sizeof(info) );
+    memcpy( data.data(), &info, sizeof(info) );
+    if ( noah_infos->contains( winId ) && (*noah_infos)[winId] == data )
+	return;
+    if ( !noah_infos->contains( winId ) )
+	dpy->addProperty( winId, NOAH_QWS_PROP_SURFACE );
+    (*noah_infos)[winId] = data;
+    dpy->setProperty( winId, NOAH_QWS_PROP_SURFACE,
+		      QWSPropertyManager::PropReplace, data );
+}
+
+static void noah_surface_destroy( int winId )
+{
+    if ( !noah_surfaces )
+	return;
+    noah_owners->remove( winId );
+    noah_infos->remove( winId );
+    NoahSurface *s = noah_surfaces->take( winId );
+    if ( s ) {
+	shmdt( s->data );
+	delete s;
+    }
+}
+
+bool noah_qws_surface( const QWidget *tlw, unsigned char *&data, int &width,
+		       int &height, int &linestep, QPoint &origin )
+{
+    if ( !noah_surfaces )
+	return FALSE;
+    int id = tlw->winId();
+    NoahSurface *s = noah_surfaces->find( id );
+    if ( !s && noah_owners->contains( id ) )
+	s = noah_surfaces->find( (*noah_owners)[id] );
+    if ( !s )
+	return FALSE;
+    data = s->data;
+    width = s->width;
+    height = s->height;
+    linestep = s->linestep;
+    origin = s->origin;
+    return TRUE;
+}
+#endif /* NOAH_QWS_ROOTLESS */
+
 void QWSDisplay::requestRegion(int winId, QRegion r)
 {
+#ifdef NOAH_QWS_ROOTLESS
+    if ( noah_qws_rootless() )
+	noah_surface_request( this, winId, r );
+#endif
     qws_regionRequest = TRUE;
     if ( d->directServerConnection() ) {
 	qwsServer->request_region( winId, r );
@@ -1181,6 +1371,10 @@ void QWSDisplay::moveRegion( int winId, int dx, int dy )
 
 void QWSDisplay::destroyRegion( int winId )
 {
+#ifdef NOAH_QWS_ROOTLESS
+    if ( noah_qws_rootless() )
+	noah_surface_destroy( winId );
+#endif
     QWSRegionDestroyCommand cmd;
     cmd.simpleData.windowid = winId;
     if ( d->directServerConnection() ) {

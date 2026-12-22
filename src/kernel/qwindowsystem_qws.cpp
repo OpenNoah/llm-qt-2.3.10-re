@@ -31,6 +31,10 @@
 **********************************************************************/
 
 #include "qwindowsystem_qws.h"
+#ifdef NOAH_QWS_ROOTLESS
+#include "qwsrootless_qws.h"
+#include "qmap.h"
+#endif
 #include "qwsevent_qws.h"
 #include "qwscommand_qws.h"
 #include "qwsutils_qws.h"
@@ -1842,6 +1846,26 @@ void QWSServer::sendQCopEvent( QWSClient *c, const QCString &ch,
   Returns the window containing the point \c pos or 0 if there is no window
   under the point.
 */
+#ifdef NOAH_QWS_ROOTLESS
+/* Rootless mode, server side (qwsrootless_qws.h): windows clip only the
+   windows of their own group (a surface window and its popups), as each
+   group has a surface of its own.  Windows without the property (clients
+   not in rootless mode) are groups of their own. */
+static int noahGroup( QWSServer *srv, QWSWindow *w )
+{
+    char *data;
+    int len;
+    if ( w && srv->manager()->getProperty( w->winId(), NOAH_QWS_PROP_SURFACE,
+					   data, len )
+	 && len >= (int)sizeof(NoahSurfaceInfo) ) {
+	const NoahSurfaceInfo *info = (const NoahSurfaceInfo *)data;
+	if ( info->magic == NOAH_QWS_SURFACE_MAGIC )
+	    return info->owner;
+    }
+    return w ? w->winId() : 0;
+}
+#endif
+
 QWSWindow *QWSServer::windowAt( const QPoint& pos )
 {
     for (uint i=0; i<windows.count(); i++) {
@@ -2718,8 +2742,15 @@ void QWSServer::lowerWindow( QWSWindow *changingw, int alt )
     //lower: must remove region from window first.
     QRegion visible;
     visible = changingw->allocation();
+#ifdef NOAH_QWS_ROOTLESS
+    int group = noah_qws_rootless() ? noahGroup( this, changingw ) : 0;
+#endif
     for (uint i=0; i<windows.count(); i++) {
 	QWSWindow* w = windows.at(i);
+#ifdef NOAH_QWS_ROOTLESS
+	if ( noah_qws_rootless() && noahGroup( this, w ) != group )
+	    continue;
+#endif
 	if ( w != changingw )
 	    visible = visible - w->requested_region;
 	if ( visible.isEmpty() )
@@ -2842,8 +2873,16 @@ QRegion QWSServer::setWindowRegion(QWSWindow* changingw, QRegion r )
     // end up with.
     // Then continue with the deeper windows, taking the requested region
     bool deeper = changingw == 0;
+#ifdef NOAH_QWS_ROOTLESS
+    bool grouped = noah_qws_rootless() && changingw;
+    int group = grouped ? noahGroup( this, changingw ) : 0;
+#endif
     for (uint i=0; i<windows.count(); i++) {
 	QWSWindow* w = windows.at(i);
+#ifdef NOAH_QWS_ROOTLESS
+	if ( grouped && w != changingw && noahGroup( this, w ) != group )
+	    continue;
+#endif
 	if ( w == changingw ) {
 	    windex = i;
 	    extra_allocation = r - w->allocation();
@@ -2878,6 +2917,23 @@ QRegion QWSServer::setWindowRegion(QWSWindow* changingw, QRegion r )
 void QWSServer::exposeRegion( QRegion r, int start )
 {
     r &= screenRegion;
+#ifdef NOAH_QWS_ROOTLESS
+    if ( noah_qws_rootless() ) {
+	// per group: what the group's higher windows leave of r
+	QMap<int,QRegion> left;
+	for (uint i=0; i<windows.count(); i++) {
+	    QWSWindow* w = windows.at(i);
+	    int g = noahGroup( this, w );
+	    if ( !left.contains( g ) )
+		left[g] = r;
+	    if ( (int)i >= start && !left[g].isEmpty() )
+		w->addAllocation( rgnMan, left[g] );
+	    left[g] -= w->allocation();
+	}
+	dirtyBackground |= r;
+	return;
+    }
+#endif
 
     for (uint i=start; i<windows.count(); i++) {
 	if ( r.isEmpty() )
