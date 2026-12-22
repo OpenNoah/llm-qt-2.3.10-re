@@ -45,6 +45,7 @@
 #include "qcursor.h"
 #include "qgfx_qws.h"
 #include "qwsdisplay_qws.h"
+#include "qwsrootless_qws.h"
 #include "qwsregionmanager_qws.h"
 #include "qwsdefaultdecoration_qws.h"
 
@@ -428,12 +429,27 @@ void QWSManager::orgPaintEvent(QPainter &painter)
 	     newRegion = qt_fbdpy->regionManager()->region( rgnIdx );
 	     changed = TRUE;
 	}
+#ifdef NOAH_QWS_ROOTLESS
+	if ( !noah_qws_rootless() )
+#endif
 	painter.internalGfx()->setGlobalRegionIndex( rgnIdx );
 	QWSDisplay::ungrab();
 	if ( changed ) {
 	    r &= newRegion;
 	}
     }
+#ifdef NOAH_QWS_ROOTLESS
+    // Rootless mode: the painter draws into the window's surface, whose
+    // origin is the frame's top-left (as QWidget::graphicsContext()).
+    unsigned char *sdata;
+    int sw, sh, sls;
+    QPoint so;
+    if ( noah_qws_rootless()
+	 && noah_qws_surface( managed, sdata, sw, sh, sls, so ) ) {
+	r.translate( -so.x(), -so.y() );
+	r &= QRect( 0, 0, sw, sh );
+    }
+#endif
     painter.internalGfx()->setWidgetDeviceRegion( r );
 
     painter.setClipRegion(dec.region(managed, managed->rect()));
