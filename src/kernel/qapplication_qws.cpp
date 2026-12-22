@@ -373,6 +373,9 @@ public:
 
     bool translateKeyEvent( const QWSKeyEvent *, bool grab );
     bool translateRegionModifiedEvent( const QWSRegionModifiedEvent * );
+#ifdef NOAH_QWS_ROOTLESS
+    void noahChildrenDirty() { setChildrenAllocatedDirty(); }
+#endif
     bool translateWheelEvent( int global_x, int global_y, int delta, int state );
     void repaintHierarchy(QRegion r, bool post);
     void repaintDecoration(QRegion r, bool post);
@@ -1161,6 +1164,41 @@ static QIntDict<NoahSurface> *noah_surfaces = 0;   // by window id
 static void noah_surface_resize( int winId, int fw, int fh );
 static QSize noah_fallback_minimum( QWidget *w );
 
+// The stage (qwsrootless_qws.h).
+struct NoahStageView {
+    NoahStageView() : view( NoahViewScaled ) {}
+    NoahView view;
+    QSize content;
+};
+struct NoahStage {
+    NoahStage() : id( 0 ), sentId( 0 ), actual( 0 ), refit( FALSE ) {}
+    QSize max;                          // the largest content
+    QSize host;                         // the host window's size
+    int id;                             // the surface window, 0: none
+    QMap<int,NoahStageView> views;      // by window id: the marked ones
+    QValueList<int> shown;              // bottom to top
+    struct Base { int id; bool actual; };
+    QMap<int,Base> bases;               // the window each shown one's view is of
+    int sentId;                         // the view told to the server
+    int actual;
+    QRect view;
+    bool refit;                         // resized under a dialog
+};
+static NoahStage *noah_stage = 0;
+static void noah_stage_resize( int w, int h );
+static void noah_stage_refit();
+
+// Room around the largest content for the decorations of its window
+// (which the view leaves out).
+static const int noah_stage_margin = 32;
+
+static QRect noah_stage_area()
+{
+    const int w = noah_stage->max.width() + 2 * noah_stage_margin;
+    const int h = noah_stage->max.height() + 2 * noah_stage_margin;
+    return QRect( qt_screen->width() / 2 - w / 2, qt_screen->height() / 2 - h / 2, w, h );
+}
+
 // The client's channel for the front-end's requests (qwsrootless_qws.h).
 class NoahRootlessChannel : public QCopChannel
 {
@@ -1172,10 +1210,21 @@ public:
 	    QDataStream ds( data, IO_ReadOnly );
 	    int id, w, h;
 	    ds >> id >> w >> h;
-	    noah_surface_resize( id, w, h );
+	    if ( noah_stage && id == noah_stage->id )
+		noah_stage_resize( w, h );
+	    else
+		noah_surface_resize( id, w, h );
+	} else if ( msg == "close()" ) {
+	    qApp->quit();
 	}
     }
+    void timerEvent( QTimerEvent * )
+    {
+	killTimers();
+	noah_stage_refit();
+    }
 };
+static NoahRootlessChannel *noah_channel = 0;
 static QMap<int,int> *noah_owners = 0;            // popup -> surface window
 static QMap<int,QByteArray> *noah_infos = 0;      // the property last set
 static QMap<int,int> *noah_hostsized = 0;         // resized by the host
@@ -1200,6 +1249,8 @@ static bool noah_overlay( const QWidget *w )
 	return FALSE;
     if ( w->geometry() == QRect( 0, 0, qt_screen->width(), qt_screen->height() ) )
 	return TRUE;
+    if ( noah_stage && noah_stage->views.contains( w->winId() ) )
+	return TRUE;
     return w->testWFlags( Qt::WStyle_Customize )
 	&& !w->testWFlags( Qt::WStyle_Title | Qt::WStyle_NormalBorder
 			   | Qt::WStyle_DialogBorder );
@@ -1219,6 +1270,11 @@ static QWidget *noah_owner( QWidget *tlw, int depth = 0 )
 	    return tlw;
 	QWidget *o = QWidget::find( (WId)(*noah_owners)[tlw->winId()] );
 	return o ? o : tlw;
+    }
+    if ( overlay && noah_stage && noah_stage->id ) {
+	QWidget *o = QWidget::find( (WId)noah_stage->id );
+	if ( o && o != tlw && noah_shown->contains( noah_stage->id ) )
+	    return o;
     }
     if ( overlay ) {
 	QWidget *b = tlw->parentWidget();
@@ -1301,6 +1357,10 @@ static void noah_hand_over( QWSDisplay *dpy, int winId )
 	return;
     const int heir = ids.first();
     QRect f = (*noah_shown)[heir].boundingRect();
+    if ( noah_stage && noah_stage->id == winId ) {
+	noah_stage->id = heir;
+	f = noah_stage_area();
+    }
     NoahSurface *s = noah_surface_create( heir, f.width(), f.height() );
     if ( !s )
 	return;
@@ -1339,7 +1399,7 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
 	noah_shown = new QMap<int,QRegion>;
 	QCString ch( NOAH_QWS_CHANNEL );
 	ch += QCString().setNum( (int)getpid() );
-	new NoahRootlessChannel( ch );
+	noah_channel = new NoahRootlessChannel( ch );
     }
 
     NoahSurfaceInfo info;
@@ -1363,6 +1423,11 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
     if ( o == w ) {
 	noah_owners->remove( winId );       // an overlay with nothing below
 	QRect f = r.boundingRect();
+	if ( noah_stage && !r.isEmpty() && noah_overlay( w ) )
+	    noah_stage->id = winId;
+	const bool stage = noah_stage && noah_stage->id == winId;
+	if ( stage )
+	    f = noah_stage_area();      // for all its windows, once
 	NoahSurface *s = noah_surfaces->find( winId );
 	if ( !s && !( s = noah_surface_create( winId, f.width(), f.height() ) ) )
 	    return;     // paints to the screen
@@ -1377,7 +1442,9 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
 		s = n;
 	    }
 	}
-	if ( !r.isEmpty() )
+	if ( stage )
+	    s->origin = f.topLeft();
+	else if ( !r.isEmpty() )
 	    s->origin = r.boundingRect().topLeft();
 	info.owner = winId;
 	info.shmid = s->shmid;
@@ -1438,6 +1505,149 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
     (*noah_infos)[winId] = data;
     dpy->setProperty( winId, NOAH_QWS_PROP_SURFACE,
 		      QWSPropertyManager::PropReplace, data );
+}
+
+// The view of the topmost shown window; tells the server if it changed.
+// Popups are not listed: they are over whatever they belong to.
+static void noah_stage_update()
+{
+    if ( !noah_stage || !noah_stage->id )
+	return;
+    const QRect screen( 0, 0, qt_screen->width(), qt_screen->height() );
+    int actual = 0;
+    QRect view = screen;
+    if ( !noah_stage->shown.isEmpty() ) {
+	const NoahStage::Base &b = noah_stage->bases[noah_stage->shown.last()];
+	if ( b.actual )
+	    actual = b.id == noah_stage->shown.last() ? 1 : 2;
+	QWidget *w = QWidget::find( (WId)b.id );
+	if ( actual && w && noah_stage->shown.contains( b.id ) )
+	    view = w->geometry();
+    }
+    if ( noah_stage->sentId == noah_stage->id && noah_stage->actual == actual
+	 && noah_stage->view == view )
+	return;
+    noah_stage->sentId = noah_stage->id;
+    noah_stage->actual = actual;
+    noah_stage->view = view;
+    QByteArray data;
+    QDataStream ds( data, IO_WriteOnly );
+    ds << noah_stage->id << (int)getpid() << actual << view
+       << view.topLeft() - noah_stage_area().topLeft();
+    QCopChannel::send( NOAH_QWS_SERVER_CHANNEL,
+		       "view(int,int,int,QRect,QPoint)", data );
+}
+
+// The window whose view a window about to be shown on top takes.
+static NoahStage::Base noah_stage_base( QWidget *w )
+{
+    const QRect screen( 0, 0, qt_screen->width(), qt_screen->height() );
+    NoahView v = w->geometry().contains( screen ) ? NoahViewScaled : NoahViewBelow;
+    if ( noah_stage->views.contains( w->winId() ) )
+	v = noah_stage->views[w->winId()].view;
+    if ( v == NoahViewBelow && !noah_stage->shown.isEmpty() )
+	return noah_stage->bases[noah_stage->shown.last()];
+    NoahStage::Base b;
+    b.id = w->winId();
+    b.actual = v == NoahViewActual;
+    return b;
+}
+
+// A window was shown or requested a new region (r), or hides (r empty).
+static void noah_stage_request( int winId, const QRegion &r )
+{
+    if ( !noah_stage )
+	return;
+    QWidget *w = QWidget::find( (WId)winId );
+    if ( r.isEmpty() ) {
+	noah_stage->shown.remove( winId );
+	noah_stage->bases.remove( winId );
+	if ( noah_stage->refit && noah_channel )
+	    noah_channel->startTimer( 0 );      // not while it hides
+    } else if ( w && !noah_stage->shown.contains( winId ) && !noah_popup_like( w )
+	      && noah_owner( w )->winId() == (WId)noah_stage->id ) {
+	noah_stage->bases[winId] = noah_stage_base( w );
+	noah_stage->shown.append( winId );
+    }
+    noah_stage_update();
+}
+
+// An actual-size window: its content's part that the host window has
+// room for, around the screen's centre, but no less than the screen.
+static void noah_stage_fit( int winId )
+{
+    QWidget *w = QWidget::find( (WId)winId );
+    const NoahStageView &v = noah_stage->views[winId];
+    if ( !w || v.view != NoahViewActual )
+	return;
+    const int sw = qt_screen->width(), sh = qt_screen->height();
+    const QSize s = v.content.boundedTo( noah_stage->host ).boundedTo( noah_stage->max )
+			     .expandedTo( QSize( sw, sh ) );
+    const QRect g( sw / 2 - s.width() / 2, sh / 2 - s.height() / 2, s.width(), s.height() );
+    if ( g == w->geometry() )
+	return;
+    w->setGeometry( g );
+    if ( !w->isVisible() )
+	return;
+    // Moved and resized at once, with its resizeEvent moving children: Qt
+    // keeps the regions it worked out for them midway.
+    ((QETWidget *)w)->noahChildrenDirty();
+    w->repaint( FALSE );
+    // the pixels moved with neither the window nor its children
+    const QObjectList *ch = w->children();
+    if ( !ch )
+	return;
+    QObjectListIt it( *ch );
+    for ( QObject *o; ( o = it.current() ); ++it )
+	if ( o->isWidgetType() && !((QWidget *)o)->isTopLevel() )
+	    ((QWidget *)o)->update();
+}
+
+static void noah_stage_resize( int w, int h )
+{
+    if ( QSize( w, h ) == noah_stage->host )
+	return;
+    noah_stage->host = QSize( w, h );
+    noah_stage_refit();
+}
+
+// Fits the actual-size windows to the host window.  Not under a dialog,
+// whose picture of the window would no longer match it: when that closes.
+static void noah_stage_refit()
+{
+    if ( !noah_stage )
+	return;
+    noah_stage->refit = noah_stage->actual == 2;
+    if ( noah_stage->refit )
+	return;
+    QValueList<int> ids;
+    QMap<int,NoahStageView>::Iterator it;
+    for ( it = noah_stage->views.begin(); it != noah_stage->views.end(); ++it )
+	ids.append( it.key() );
+    for ( QValueList<int>::Iterator i = ids.begin(); i != ids.end(); ++i )
+	noah_stage_fit( *i );
+    noah_stage_update();
+}
+
+void noah_qws_set_stage( const QSize &max )
+{
+    if ( !noah_qws_rootless() || noah_stage )
+	return;
+    noah_stage = new NoahStage;
+    noah_stage->max = max;
+    noah_stage->host = QSize( qt_screen->width(), qt_screen->height() );
+}
+
+void noah_qws_set_view( QWidget *tlw, NoahView view, const QSize &content )
+{
+    if ( !noah_stage )
+	return;
+    NoahStageView v;
+    v.view = view;
+    v.content = content.isValid() ? content : tlw->size();
+    noah_stage->views[tlw->winId()] = v;
+    noah_stage_fit( tlw->winId() );
+    noah_stage_update();
 }
 
 // Lifts a window's size limits (the vendor's setFixedSize), so a host
@@ -1644,6 +1854,14 @@ static void noah_surface_destroy( QWSDisplay *dpy, int winId )
 	return;
     noah_hand_over( dpy, winId );
     noah_shown->remove( winId );
+    if ( noah_stage ) {
+	noah_stage->views.remove( winId );
+	noah_stage->shown.remove( winId );
+	noah_stage->bases.remove( winId );
+	if ( noah_stage->id == winId )  // no heir
+	    noah_stage->id = 0;
+	noah_stage_update();
+    }
     noah_owners->remove( winId );
     noah_infos->remove( winId );
     noah_hostsized->remove( winId );
@@ -1697,7 +1915,10 @@ void QWSDisplay::requestRegion(int winId, QRegion r)
 {
 #ifdef NOAH_QWS_ROOTLESS
     if ( noah_qws_rootless() )
+    {
 	noah_surface_request( this, winId, r );
+	noah_stage_request( winId, r );
+    }
 #endif
     qws_regionRequest = TRUE;
     if ( d->directServerConnection() ) {

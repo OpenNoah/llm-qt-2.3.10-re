@@ -28,6 +28,7 @@
 #ifdef NOAH_QWS_ROOTLESS
 
 #include "qrect.h"
+#include "qsize.h"
 
 class QWidget;
 
@@ -64,6 +65,40 @@ struct NoahSurfaceInfo {
 /* A window with a child object of this name lays itself out at host
  * resizes (else, without a QLayout, a fallback places its children). */
 #define NOAH_QWS_OWN_LAYOUT "noah-qws-own-layout"
+
+/*
+ * The stage: for an app that is a sequence of pictures of the device's
+ * screen (engspirit), with every page a new top-level window at 0,0 of the
+ * screen's size.  Its windows keep their screen coordinates and share one
+ * host window, that of the first one shown; the others are overlays of it.
+ * The host window's size does not resize them: the front-end shows a part
+ * of the surface, the view, which the topmost shown window decides:
+ *   scaled   the screen, enlarged to fit the host window
+ *   actual   the window at its original size, centred in the host window.
+ *            Its content may be larger than the screen: it is resized to
+ *            show as much as the host window has room for, around the
+ *            screen's centre (windows over it stay in the middle; while
+ *            one is shown, a new size waits)
+ *   below    as the window it was shown over (dialogs over a picture of
+ *            it, also when that has closed since)
+ * Without a mark a window covering the screen is scaled, others are below.
+ * Closing the host window quits the app.
+ */
+enum NoahView { NoahViewScaled, NoahViewActual, NoahViewBelow };
+
+/* Client side, no effect unless in rootless mode.  setStage: before the
+ * first window is shown; max is the largest content. */
+void noah_qws_set_stage( const QSize &max );
+void noah_qws_set_view( QWidget *tlw, NoahView view, const QSize &content = QSize() );
+
+/* The clients tell the server about the view on this channel:
+ * view(int id, int pid, int actual, QRect view, QPoint offset) - id the
+ * stage's surface window, view in screen coordinates, offset its place in
+ * the surface; actual 2: another window is over an actual-size one, which
+ * covers all of it on the device, so only the screen takes the pointer.
+ * The stage's client gets resize() for id with the host window's size, and
+ * close(). */
+#define NOAH_QWS_SERVER_CHANNEL "NOAH/Rootless/Server"
 
 /* The largest surface (and frame) width and height. */
 #define NOAH_QWS_SURFACE_MAX 4096
