@@ -34,6 +34,9 @@
 **********************************************************************/
 
 #include "qtooltip.h"
+#ifdef NOAH_QWS_ROOTLESS
+#include "../kernel/qwsrootless_qws.h"
+#endif
 #ifndef QT_NO_TOOLTIP
 #include "qlabel.h"
 #include "qptrdict.h"
@@ -515,10 +518,23 @@ void QTipManager::showTip()
 	int h = label->heightForWidth( t->geometry.width() - 4 );
 	label->resize( label->width(), h );
     }
+#ifdef NOAH_QWS_ROOTLESS
+    // within the window (rootless mode), else the desktop
+    QRect noahArea = noah_qws_popup_area( widget );
+    const int noahRight = noahArea.isValid() ? noahArea.right() + 1
+					     : QApplication::desktop()->width();
+    const int noahBottom = noahArea.isValid() ? noahArea.bottom() + 1
+					      : QApplication::desktop()->height();
+    if ( p.x() + label->width() > noahRight )
+	p.setX( noahRight - label->width() );
+    if ( p.y() + label->height() > noahBottom )
+	p.setY( p.y() - 20 - label->height() );
+#else
     if ( p.x() + label->width() > QApplication::desktop()->width() )
 	p.setX( QApplication::desktop()->width() - label->width() );
     if ( p.y() + label->height() > QApplication::desktop()->height() )
 	p.setY( p.y() - 20 - label->height() );
+#endif
     if ( label->text().length() ) {
 	label->move( p );
 

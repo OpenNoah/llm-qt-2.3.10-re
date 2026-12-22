@@ -36,6 +36,9 @@
 **********************************************************************/
 
 #include "qcombobox.h"
+#ifdef NOAH_QWS_ROOTLESS
+#include "../kernel/qwsrootless_qws.h"
+#endif
 #ifndef QT_NO_COMBOBOX
 #include "qpopupmenu.h"
 #include "qlistbox.h"
@@ -1428,6 +1431,13 @@ void QComboBox::popup()
 	QWidget *desktop = QApplication::desktop();
 	int sw = desktop->width();			// screen width
 	int sh = desktop->height();			// screen height
+#ifdef NOAH_QWS_ROOTLESS
+	QRect noahArea = noah_qws_popup_area( this );
+	if ( noahArea.isValid() ) {		// within the window
+	    sw = noahArea.right() + 1;
+	    sh = noahArea.bottom() + 1;
+	}
+#endif
 	QPoint pos = mapToGlobal( QPoint(0,height()) );
 
 	// ### Similar code is in QPopupMenu

@@ -1175,6 +1175,7 @@ public:
 };
 static QMap<int,int> *noah_owners = 0;            // popup -> surface window
 static QMap<int,QByteArray> *noah_infos = 0;      // the property last set
+static QMap<int,int> *noah_hostsized = 0;         // resized by the host
 
 static bool noah_popup_like( const QWidget *w )
 {
@@ -1252,6 +1253,7 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
 	noah_surfaces = new QIntDict<NoahSurface>;
 	noah_owners = new QMap<int,int>;
 	noah_infos = new QMap<int,QByteArray>;
+	noah_hostsized = new QMap<int,int>;
 	QCString ch( NOAH_QWS_CHANNEL );
 	ch += QCString().setNum( (int)getpid() );
 	new NoahRootlessChannel( ch );
@@ -1364,6 +1366,7 @@ static void noah_surface_resize( int winId, int fw, int fh )
     if ( !w || !w->isTopLevel() || !noah_infos->contains( winId ) )
 	return;
     noah_relax_size( w );
+    (*noah_hostsized)[winId] = 1;
     // A maximized window becomes a normal one, whose decoration differs:
     // measure it again after the first try.
     const int sw = NOAH_QWS_SURFACE_MAX, sh = NOAH_QWS_SURFACE_MAX;
@@ -1389,11 +1392,29 @@ static void noah_surface_destroy( int winId )
 	return;
     noah_owners->remove( winId );
     noah_infos->remove( winId );
+    noah_hostsized->remove( winId );
     NoahSurface *s = noah_surfaces->take( winId );
     if ( s ) {
 	shmdt( s->data );
 	delete s;
     }
+}
+
+QRect noah_qws_popup_area( const QWidget *popup )
+{
+    if ( !noah_qws_rootless() || !noah_surfaces || !popup )
+	return QRect();
+    QWidget *o = noah_owner( popup->topLevelWidget() );
+    if ( !o || !noah_infos->contains( o->winId() ) )
+	return QRect();
+    const NoahSurfaceInfo *info =
+	(const NoahSurfaceInfo *)(*noah_infos)[o->winId()].data();
+    if ( info->shmid < 0 )
+	return QRect();
+    QRect f( info->fx, info->fy, info->fw, info->fh );
+    if ( !noah_hostsized->contains( o->winId() ) )
+	f &= QRect( 0, 0, qt_screen->width(), qt_screen->height() );
+    return f;
 }
 
 bool noah_qws_surface( const QWidget *tlw, unsigned char *&data, int &width,

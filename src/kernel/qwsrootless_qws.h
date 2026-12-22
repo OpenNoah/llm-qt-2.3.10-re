@@ -77,5 +77,12 @@ bool noah_qws_rootless();
 bool noah_qws_surface( const QWidget *tlw, unsigned char *&data, int &width,
 		       int &height, int &linestep, QPoint &origin );
 
+/* Client side: where a popup (menu, combo list, tool tip) may go, global
+ * coordinates - the part of its owner window that the host shows: the
+ * window's part on the screen, or once the host has resized it, its whole
+ * frame.  It takes the desktop's place in the popups' placement.  An
+ * invalid rectangle: not in rootless mode, or no owner (the desktop). */
+QRect noah_qws_popup_area( const QWidget *popup );
+
 #endif /* NOAH_QWS_ROOTLESS */
 #endif /* QWSROOTLESS_QWS_H */

@@ -37,6 +37,9 @@
 
 #define	 INCLUDE_MENUITEM_DEF
 #include "qpopupmenu.h"
+#ifdef NOAH_QWS_ROOTLESS
+#include "../kernel/qwsrootless_qws.h"
+#endif
 #ifndef QT_NO_POPUPMENU
 #include "qmenubar.h"
 #include "qaccel.h"
@@ -430,6 +433,15 @@ void QPopupMenu::popup( const QPoint &pos, int indexAtPoint )
     int sh = desktop->height();			// screen height
     int sx = desktop->x();			// screen pos
     int sy = desktop->y();
+#ifdef NOAH_QWS_ROOTLESS
+    QRect noahArea = noah_qws_popup_area( this );
+    if ( noahArea.isValid() ) {		// within the owner window
+	sx = noahArea.x();
+	sy = noahArea.y();
+	sw = noahArea.right() + 1;
+	sh = noahArea.bottom() + 1;
+    }
+#endif
     int x  = pos.x();
     int y  = pos.y();
     if ( indexAtPoint > 0 )			// don't subtract when < 0
@@ -824,6 +836,11 @@ void QPopupMenu::updateSize()
     }
 
     int dh = QApplication::desktop()->height();
+#ifdef NOAH_QWS_ROOTLESS
+    QRect noahArea = noah_qws_popup_area( this );
+    if ( noahArea.isValid() )
+	dh = noahArea.height();
+#endif
     ncols = 1;
 
     QMenuItemListIt it2( *mitems );
@@ -1681,7 +1698,19 @@ void QPopupMenu::subMenuTimer() {
     p = mapToGlobal( p );
 
     QSize ps = popup->sizeHint();
-    if (p.y() + ps.height() > QApplication::desktop()->height()
+#ifdef NOAH_QWS_ROOTLESS
+    QRect noahArea = noah_qws_popup_area( popup );
+    const int noahRight = noahArea.isValid() ? noahArea.right() + 1
+					     : QApplication::desktop()->width();
+    const int noahBottom = noahArea.isValid() ? noahArea.bottom() + 1
+					      : QApplication::desktop()->height();
+#define desktop_width noahRight
+#define desktop_height noahBottom
+#else
+#define desktop_width QApplication::desktop()->width()
+#define desktop_height QApplication::desktop()->height()
+#endif
+    if (p.y() + ps.height() > desktop_height
 	&& p.y() - ps.height()
 	+ (QCOORD)(popup->itemHeight( popup->count()-1)) >= 0)
 	p.setY( p.y() - ps.height()
@@ -1691,8 +1720,10 @@ void QPopupMenu::subMenuTimer() {
     bool left = FALSE;
     if ( ( parentMenu && parentMenu->isPopupMenu &&
 	   ((QPopupMenu*)parentMenu)->geometry().x() > geometry().x() ) ||
-	 p.x() + ps.width() > QApplication::desktop()->width() )
+	 p.x() + ps.width() > desktop_width )
 	left = TRUE;
+#undef desktop_width
+#undef desktop_height
     if ( left && (ps.width() > mapToGlobal( r.topLeft() ).x() ) )
 	left = FALSE;
     if ( left )
