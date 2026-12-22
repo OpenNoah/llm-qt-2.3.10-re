@@ -1383,6 +1383,31 @@ static void noah_hand_over( QWSDisplay *dpy, int winId )
 	dpy->requestRegion( *i, QRegion( (*noah_shown)[*i] ) );
 }
 
+#ifndef QT_NO_QWS_MANAGER
+// The title area of a maximized window: libqpe's decoration has none, as
+// the device does not move those, but their host windows are as any other.
+// The bar above the window, up to the first button (libqpe's own regions
+// go on after QWSDecoration's, QPEDecoration::Help and Extra*).
+static QRect noah_maximized_title( QWidget *w )
+{
+    const QRect g = w->geometry();
+    QWSDecoration &d = QApplication::qwsDecoration();
+    const QRect bar = d.region( w, g, QWSDecoration::All ).boundingRect();
+    if ( !w->isMaximized() || bar.top() >= g.top() )
+	return QRect();
+    int right = g.right();
+    for ( int i = QWSDecoration::Close; i <= QWSDecoration::UserDefined + 16; i++ ) {
+	if ( i == QWSDecoration::LastRegion + 2 )
+	    i = QWSDecoration::UserDefined + 1;
+	const QRect b = d.region( w, g, (QWSDecoration::Region)i ).boundingRect();
+	if ( b.isValid() && b.bottom() < g.top() && b.left() > g.left()
+	     && b.width() < g.width() / 2 )
+	    right = QMIN( right, b.left() - 1 );
+    }
+    return QRect( QPoint( g.left(), bar.top() ), QPoint( right, g.top() - 1 ) );
+}
+#endif
+
 // Before each region request of a top-level window: its surface (a new
 // one for a surface window's first request) and the property telling
 // the server about it.
@@ -1487,6 +1512,8 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
     if ( !r.isEmpty() && f != w->geometry() ) {
 	QRect t = QApplication::qwsDecoration().region( w, w->geometry(),
 		QWSDecoration::Title ).boundingRect();
+	if ( !t.isValid() )
+	    t = noah_maximized_title( w );
 	if ( t.isValid() ) {
 	    info.tx = t.x() - f.x();
 	    info.ty = t.y() - f.y();
