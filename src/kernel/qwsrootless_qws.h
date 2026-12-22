@@ -17,7 +17,8 @@
  *
  * The client tells the server about each top-level window through the
  * window property NOAH_QWS_PROP_SURFACE (NoahSurfaceInfo), set before
- * each region request.
+ * each region request; the front-end resizes windows through the
+ * client's QCop channel (NoahSurfaceInfo::pid).
  */
 #ifndef QWSROOTLESS_QWS_H
 #define QWSROOTLESS_QWS_H
@@ -43,7 +44,16 @@ struct NoahSurfaceInfo {
                            coordinates */
     int tx, ty, tw, th; /* the decoration's title area, frame coordinates
                            (tw 0: none) */
+    int pid;            /* the client process: its QCop channel
+                           NOAH_QWS_CHANNEL<pid> takes
+                           resize(int winId, int frameWidth, int frameHeight)
+                           - the window's and its children's size limits
+                           (the vendor's setFixedSize) are lifted, and the
+                           window resized and moved to keep its frame on
+                           the screen */
 };
+
+#define NOAH_QWS_CHANNEL "NOAH/Rootless/"
 
 enum {
     NOAH_QWS_SURFACE_DIALOG = 1,    /* has a parent (transient) */

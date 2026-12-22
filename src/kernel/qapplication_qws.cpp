@@ -1156,6 +1156,23 @@ struct NoahSurface {
 };
 
 static QIntDict<NoahSurface> *noah_surfaces = 0;   // by window id
+static void noah_surface_resize( int winId, int fw, int fh );
+
+// The client's channel for the front-end's requests (qwsrootless_qws.h).
+class NoahRootlessChannel : public QCopChannel
+{
+public:
+    NoahRootlessChannel( const QCString &ch ) : QCopChannel( ch ) {}
+    void receive( const QCString &msg, const QByteArray &data )
+    {
+	if ( msg == "resize(int,int,int)" ) {
+	    QDataStream ds( data, IO_ReadOnly );
+	    int id, w, h;
+	    ds >> id >> w >> h;
+	    noah_surface_resize( id, w, h );
+	}
+    }
+};
 static QMap<int,int> *noah_owners = 0;            // popup -> surface window
 static QMap<int,QByteArray> *noah_infos = 0;      // the property last set
 
@@ -1217,12 +1234,16 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
 	noah_surfaces = new QIntDict<NoahSurface>;
 	noah_owners = new QMap<int,int>;
 	noah_infos = new QMap<int,QByteArray>;
+	QCString ch( NOAH_QWS_CHANNEL );
+	ch += QCString().setNum( (int)getpid() );
+	new NoahRootlessChannel( ch );
     }
 
     NoahSurfaceInfo info;
     memset( &info, 0, sizeof(info) );
     info.magic = NOAH_QWS_SURFACE_MAGIC;
     info.shmid = -1;
+    info.pid = getpid();
     QWidget *o = 0;
     if ( noah_owners->contains( winId ) && ( r.isEmpty() || !w->isVisible() ) )
 	o = QWidget::find( (WId)(*noah_owners)[winId] );   // hiding
@@ -1279,6 +1300,48 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
     (*noah_infos)[winId] = data;
     dpy->setProperty( winId, NOAH_QWS_PROP_SURFACE,
 		      QWSPropertyManager::PropReplace, data );
+}
+
+// Lifts the size limits (the vendor's setFixedSize) of w and its
+// children, so a host resize can resize and lay them out.
+static void noah_relax_size( QWidget *w )
+{
+    w->setMinimumSize( 0, 0 );
+    w->setMaximumSize( QWIDGETSIZE_MAX, QWIDGETSIZE_MAX );
+    const QObjectList *ch = w->children();
+    if ( !ch )
+	return;
+    QObjectListIt it( *ch );
+    for ( QObject *o; ( o = it.current() ); ++it )
+	if ( o->isWidgetType() && !((QWidget *)o)->isTopLevel() )
+	    noah_relax_size( (QWidget *)o );
+}
+
+// The front-end's resize of a surface window to a frame of fw x fh: at
+// most the screen, moved to keep the frame on it.
+static void noah_surface_resize( int winId, int fw, int fh )
+{
+    QWidget *w = QWidget::find( (WId)winId );
+    if ( !w || !w->isTopLevel() || !noah_infos->contains( winId ) )
+	return;
+    noah_relax_size( w );
+    // A maximized window becomes a normal one, whose decoration differs:
+    // measure it again after the first try.
+    int sw = qt_screen->width(), sh = qt_screen->height();
+    for ( int pass = 0; pass < 2; pass++ ) {
+	const NoahSurfaceInfo *info =
+	    (const NoahSurfaceInfo *)(*noah_infos)[winId].data();
+	QRect f( info->fx, info->fy, info->fw, info->fh );
+	QRect g = w->geometry();
+	int dw = f.width() - g.width(), dh = f.height() - g.height();
+	int w1 = QMIN( QMAX( fw, dw + 1 ), sw );
+	int h1 = QMIN( QMAX( fh, dh + 1 ), sh );
+	int fx = QMAX( 0, QMIN( f.x(), sw - w1 ) );
+	int fy = QMAX( 0, QMIN( f.y(), sh - h1 ) );
+	if ( QRect( fx, fy, w1, h1 ) == f )
+	    break;
+	w->setGeometry( fx + g.x() - f.x(), fy + g.y() - f.y(), w1 - dw, h1 - dh );
+    }
 }
 
 static void noah_surface_destroy( int winId )
