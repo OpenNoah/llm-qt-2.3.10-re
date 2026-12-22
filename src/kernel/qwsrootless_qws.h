@@ -81,7 +81,8 @@ struct NoahSurfaceInfo {
  *            one is shown, a new size waits)
  *   below    as the window it was shown over (dialogs over a picture of
  *            it, also when that has closed since)
- * Without a mark a window covering the screen is scaled, others are below.
+ * Without a mark a window covering the screen is actual, with the screen as
+ * its content; others are below.
  * Closing the host window quits the app.
  */
 enum NoahView { NoahViewScaled, NoahViewActual, NoahViewBelow };
@@ -90,6 +91,8 @@ enum NoahView { NoahViewScaled, NoahViewActual, NoahViewBelow };
  * first window is shown; max is the largest content. */
 void noah_qws_set_stage( const QSize &max );
 void noah_qws_set_view( QWidget *tlw, NoahView view, const QSize &content = QSize() );
+/* QWidget::reparent() gave a window a new id. */
+void noah_qws_new_id( int oldId, int newId );
 
 /* The clients tell the server about the view on this channel:
  * view(int id, int pid, int actual, QRect view, QPoint offset) - id the

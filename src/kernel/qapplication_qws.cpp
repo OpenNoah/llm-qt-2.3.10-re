@@ -1166,7 +1166,7 @@ static QSize noah_fallback_minimum( QWidget *w );
 
 // The stage (qwsrootless_qws.h).
 struct NoahStageView {
-    NoahStageView() : view( NoahViewScaled ) {}
+    NoahStageView() : view( NoahViewActual ) {}
     NoahView view;
     QSize content;
 };
@@ -1521,7 +1521,9 @@ static void noah_stage_update()
 	if ( b.actual )
 	    actual = b.id == noah_stage->shown.last() ? 1 : 2;
 	QWidget *w = QWidget::find( (WId)b.id );
-	if ( actual && w && noah_stage->shown.contains( b.id ) )
+	// an unmarked one is a page: the screen, whatever its decoration
+	if ( actual && w && noah_stage->shown.contains( b.id )
+	     && noah_stage->views.contains( b.id ) )
 	    view = w->geometry();
     }
     if ( noah_stage->sentId == noah_stage->id && noah_stage->actual == actual
@@ -1542,7 +1544,7 @@ static void noah_stage_update()
 static NoahStage::Base noah_stage_base( QWidget *w )
 {
     const QRect screen( 0, 0, qt_screen->width(), qt_screen->height() );
-    NoahView v = w->geometry().contains( screen ) ? NoahViewScaled : NoahViewBelow;
+    NoahView v = w->geometry().contains( screen ) ? NoahViewActual : NoahViewBelow;
     if ( noah_stage->views.contains( w->winId() ) )
 	v = noah_stage->views[w->winId()].view;
     if ( v == NoahViewBelow && !noah_stage->shown.isEmpty() )
@@ -1648,6 +1650,14 @@ void noah_qws_set_view( QWidget *tlw, NoahView view, const QSize &content )
     noah_stage->views[tlw->winId()] = v;
     noah_stage_fit( tlw->winId() );
     noah_stage_update();
+}
+
+// A window got a new id (reparent(), as in showFullScreen()): it keeps its
+// mark.
+void noah_qws_new_id( int oldId, int newId )
+{
+    if ( noah_stage && noah_stage->views.contains( oldId ) )
+	noah_stage->views[newId] = NoahStageView( noah_stage->views[oldId] );
 }
 
 // Lifts a window's size limits (the vendor's setFixedSize), so a host

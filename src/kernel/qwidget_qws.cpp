@@ -415,6 +415,9 @@ void QWidget::reparent( QWidget *parent, WFlags f, const QPoint &p,
     if ( isTopLevel() || (!parent || parent->isVisibleTo( 0 ) ) )
 	setWState( WState_ForceHide );	// new widgets do not show up in already visible parents
     create();
+#ifdef NOAH_QWS_ROOTLESS
+    noah_qws_new_id( old_winid, winid );
+#endif
     /*
     if ( bgp )
 	XSetWindowBackgroundPixmap( dpy, winid, bgp->handle() );
