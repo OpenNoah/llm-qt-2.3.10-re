@@ -31,6 +31,9 @@
 **
 **********************************************************************/
 
+#ifdef NOAH_QWS_ROOTLESS
+#include "qwsrootless_qws.h"
+#endif
 #include "qgfxraster_qws.h"
 #include "qwsevent_qws.h"	// here for gcc's declaration numbering
 #include "qpen.h"
@@ -2278,6 +2281,19 @@ void QGfxRaster<depth,type>::setSource(const QPaintDevice * p)
 	srcheight=w->height();
 	QPoint hold;
 	hold=w->mapToGlobal(hold);
+#ifdef NOAH_QWS_ROOTLESS
+	// Rootless mode: the window's pixels are in its surface, not on
+	// the screen (QPixmap::grabWindow, bitBlt from a widget).
+	unsigned char *sdata;
+	int sw, sh, sls;
+	QPoint so;
+	if ( noah_qws_rootless()
+	     && noah_qws_surface( w->topLevelWidget(), sdata, sw, sh, sls, so ) ) {
+	    srcbits=sdata;
+	    srclinestep=sls;
+	    hold-=so;
+	}
+#endif
 	setSourceWidgetOffset( hold.x(), hold.y() );
 	if ( srcdepth == 1 ) {
 	    buildSourceClut(0, 0);

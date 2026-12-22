@@ -1179,18 +1179,55 @@ public:
 static QMap<int,int> *noah_owners = 0;            // popup -> surface window
 static QMap<int,QByteArray> *noah_infos = 0;      // the property last set
 static QMap<int,int> *noah_hostsized = 0;         // resized by the host
+static QMap<int,QRegion> *noah_shown = 0;         // shown: the region requested
 
 static bool noah_popup_like( const QWidget *w )
 {
     return w->testWFlags( Qt::WType_Popup ) || w->testWFlags( Qt::WStyle_Tool );
 }
 
+// An overlay: an undecorated top-level window (WStyle_Customize without
+// title or border), such as engspirit's message boxes, or one covering
+// the whole screen with its decoration off it (engspirit's screens).
+// The vendor's draw over the window below as over the shared screen
+// (background pixmaps with alpha blend over it, others paint a grab of
+// it), so they paint into that window's surface, as popups do, and keep
+// it while shown (an overlay becomes the active window itself).  The
+// first one, with nothing below, has a surface of its own.
+static bool noah_overlay( const QWidget *w )
+{
+    if ( !w->isTopLevel() || w->testWFlags( Qt::WType_Desktop ) )
+	return FALSE;
+    if ( w->geometry() == QRect( 0, 0, qt_screen->width(), qt_screen->height() ) )
+	return TRUE;
+    return w->testWFlags( Qt::WStyle_Customize )
+	&& !w->testWFlags( Qt::WStyle_Title | Qt::WStyle_NormalBorder
+			   | Qt::WStyle_DialogBorder );
+}
+
 // The surface window a top-level widget paints into: itself, or for a
-// popup its parent's (else the active window's) surface window.
+// popup or overlay its parent's (else the active window's) surface
+// window; an overlay keeps the one it has while that is shown.
 static QWidget *noah_owner( QWidget *tlw, int depth = 0 )
 {
-    if ( !noah_popup_like( tlw ) || depth > 8 )
+    const bool overlay = !noah_popup_like( tlw ) && noah_overlay( tlw );
+    if ( ( !overlay && !noah_popup_like( tlw ) ) || depth > 8 )
 	return tlw;
+    if ( overlay && noah_shown && noah_shown->contains( tlw->winId() ) ) {
+	// shown: stays where it is
+	if ( !noah_owners->contains( tlw->winId() ) )
+	    return tlw;
+	QWidget *o = QWidget::find( (WId)(*noah_owners)[tlw->winId()] );
+	return o ? o : tlw;
+    }
+    if ( overlay ) {
+	QWidget *b = tlw->parentWidget();
+	b = b && !b->testWFlags( Qt::WType_Desktop ) ? b->topLevelWidget()
+						     : qApp->activeWindow();
+	QWidget *o = b && b != tlw ? noah_owner( b, depth + 1 ) : 0;
+	// only over a window that is on the screen
+	return o && noah_shown && noah_shown->contains( o->winId() ) ? o : tlw;
+    }
     QWidget *p = tlw->parentWidget();
     if ( p && !p->testWFlags( Qt::WType_Desktop ) )
 	return noah_owner( p->topLevelWidget(), depth + 1 );
@@ -1244,6 +1281,48 @@ static NoahSurface *noah_surface_create( int winId, int fw, int fh,
     return s;
 }
 
+// The surface window winId hides or goes away while overlays paint into
+// its surface: the oldest of them gets a surface of its own with that
+// one's contents (what is on the screen stays), and the others move to it.
+static void noah_hand_over( QWSDisplay *dpy, int winId )
+{
+    NoahSurface *old = noah_surfaces ? noah_surfaces->find( winId ) : 0;
+    if ( !old )
+	return;
+    QValueList<int> ids;        // ascending: QMap is sorted
+    QMap<int,int>::Iterator it;
+    for ( it = noah_owners->begin(); it != noah_owners->end(); ++it ) {
+	QWidget *w = QWidget::find( (WId)it.key() );
+	if ( it.data() == winId && w && !noah_popup_like( w )
+	     && noah_shown->contains( it.key() ) )
+	    ids.append( it.key() );
+    }
+    if ( ids.isEmpty() )
+	return;
+    const int heir = ids.first();
+    QRect f = (*noah_shown)[heir].boundingRect();
+    NoahSurface *s = noah_surface_create( heir, f.width(), f.height() );
+    if ( !s )
+	return;
+    s->origin = f.topLeft();
+    const int bpp = s->linestep / s->width;
+    const int dx = old->origin.x() - s->origin.x();
+    const int dy = old->origin.y() - s->origin.y();
+    const int x0 = QMAX( 0, dx ), x1 = QMIN( s->width, old->width + dx );
+    for ( int y = QMAX( 0, dy ); y < QMIN( s->height, old->height + dy ) && x0 < x1; y++ )
+	memcpy( s->data + y * s->linestep + x0 * bpp,
+		old->data + ( y - dy ) * old->linestep + ( x0 - dx ) * bpp,
+		( x1 - x0 ) * bpp );
+    noah_owners->remove( heir );
+    QValueList<int>::Iterator i;
+    for ( i = ids.begin(); i != ids.end(); ++i )
+	if ( *i != heir )
+	    (*noah_owners)[*i] = heir;
+    // tell the server, which allocates them anew in their group
+    for ( i = ids.begin(); i != ids.end(); ++i )
+	dpy->requestRegion( *i, QRegion( (*noah_shown)[*i] ) );
+}
+
 // Before each region request of a top-level window: its surface (a new
 // one for a surface window's first request) and the property telling
 // the server about it.
@@ -1257,6 +1336,7 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
 	noah_owners = new QMap<int,int>;
 	noah_infos = new QMap<int,QByteArray>;
 	noah_hostsized = new QMap<int,int>;
+	noah_shown = new QMap<int,QRegion>;
 	QCString ch( NOAH_QWS_CHANNEL );
 	ch += QCString().setNum( (int)getpid() );
 	new NoahRootlessChannel( ch );
@@ -1268,11 +1348,20 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
     info.shmid = -1;
     info.pid = getpid();
     QWidget *o = 0;
+    if ( r.isEmpty() && noah_shown->contains( winId ) )
+	noah_hand_over( dpy, winId );
     if ( noah_owners->contains( winId ) && ( r.isEmpty() || !w->isVisible() ) )
 	o = QWidget::find( (WId)(*noah_owners)[winId] );   // hiding
+    else if ( r.isEmpty() )
+	o = w;
     if ( !o )
 	o = noah_owner( w );
+    if ( r.isEmpty() )
+	noah_shown->remove( winId );
+    else
+	noah_shown->insert( winId, r );
     if ( o == w ) {
+	noah_owners->remove( winId );       // an overlay with nothing below
 	QRect f = r.boundingRect();
 	NoahSurface *s = noah_surfaces->find( winId );
 	if ( !s && !( s = noah_surface_create( winId, f.width(), f.height() ) ) )
@@ -1304,6 +1393,11 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
 	if ( w->isModal() )
 	    info.flags |= NOAH_QWS_SURFACE_MODAL;
     } else {
+	// an overlay that had a surface of its own paints into o's now
+	if ( NoahSurface *own = noah_surfaces->take( winId ) ) {
+	    shmdt( own->data );
+	    delete own;
+	}
 	(*noah_owners)[winId] = o->winId();
 	info.owner = o->winId();
 	info.flags |= NOAH_QWS_SURFACE_POPUP;
@@ -1544,10 +1638,12 @@ static void noah_surface_resize( int winId, int fw, int fh )
 	noah_fallback_apply( w, fallback );
 }
 
-static void noah_surface_destroy( int winId )
+static void noah_surface_destroy( QWSDisplay *dpy, int winId )
 {
     if ( !noah_surfaces )
 	return;
+    noah_hand_over( dpy, winId );
+    noah_shown->remove( winId );
     noah_owners->remove( winId );
     noah_infos->remove( winId );
     noah_hostsized->remove( winId );
@@ -1632,6 +1728,10 @@ void QWSDisplay::requestRegion(int winId, QRegion r)
 void QWSDisplay::moveRegion( int winId, int dx, int dy )
 {
     //UNUSED QETWidget *widget = (QETWidget*)QWidget::find( (WId)winId );
+#ifdef NOAH_QWS_ROOTLESS
+    if ( noah_shown && noah_shown->contains( winId ) )
+	(*noah_shown)[winId].translate( dx, dy );
+#endif
 
     QPoint p1 = qt_screen->mapToDevice( QPoint(0, 0),
 		    QSize(qt_screen->width(), qt_screen->height()) );
@@ -1656,7 +1756,7 @@ void QWSDisplay::destroyRegion( int winId )
 {
 #ifdef NOAH_QWS_ROOTLESS
     if ( noah_qws_rootless() )
-	noah_surface_destroy( winId );
+	noah_surface_destroy( this, winId );
 #endif
     QWSRegionDestroyCommand cmd;
     cmd.simpleData.windowid = winId;
