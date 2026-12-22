@@ -1902,7 +1902,7 @@ QTextStream &QTextStream::operator<<( void *ptr )
     setf( hex, basefield );
     setf( showbase );
     unsetf( uppercase );
-    output_int( I_LONG | I_UNSIGNED, (ulong)ptr, FALSE );
+    output_int( I_LONG | I_UNSIGNED, (ulong)(Q_PTRUINT)ptr, FALSE );
     flags( f );
     return *this;
 }

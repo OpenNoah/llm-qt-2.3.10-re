@@ -589,7 +589,7 @@ int QIODevice::readLine( char *data, uint maxlen )
 	    break;
     }
     *p++ = '\0';
-    return (int)((long)p - (long)data);
+    return (int)((Q_PTRINT)p - (Q_PTRINT)data);
 }
 
 

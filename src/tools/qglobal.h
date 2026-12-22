@@ -88,6 +88,11 @@
 #else
 #define _OS_OS2_
 #endif
+#elif defined(_WIN32) && ( defined(QWS) || defined(QT_BUILDING_MOC) )
+// noah-qws: Qt/Embedded on Windows is the Unix code over noah-qws's POSIX
+// layer (win32/posix), not Qt's own Windows port.
+#define _OS_UNIX_
+#define _OS_WINQWS_
 #elif defined(WIN32) || defined(_WIN32) || defined(__WIN32__) || defined(__NT__)
 #define _OS_WIN32_
 #elif defined(__MWERKS__) && defined(__INTEL__)
@@ -148,7 +153,8 @@
 
 #if defined(_OS_MAC_) || defined(_OS_MSDOS_) || defined(_OS_OS2_) || defined(_OS_WIN32_)
 #undef	_OS_UNIX_
-#elif !defined(_OS_UNIX_)
+#elif !defined(_OS_UNIX_) || defined(_OS_WINQWS_)
+#undef _OS_UNIX_
 #define _OS_UNIX_
 // QT_CLEAN_NAMESPACE is not defined by default; it would break too
 // much code.
@@ -382,6 +388,16 @@ typedef unsigned char	uchar;
 typedef unsigned short	ushort;
 typedef unsigned	uint;
 typedef unsigned long	ulong;
+
+// noah-qws: an integer that holds a pointer (long is 32 bits on 64-bit
+// Windows)
+#if defined(_WIN64)
+typedef long long Q_PTRINT;
+typedef unsigned long long Q_PTRUINT;
+#else
+typedef long Q_PTRINT;
+typedef unsigned long Q_PTRUINT;
+#endif
 typedef char	       *pchar;
 typedef uchar	       *puchar;
 typedef const char     *pcchar;

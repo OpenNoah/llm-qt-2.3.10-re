@@ -126,8 +126,8 @@ public:
     // constructs from a memory ptr to where the data after the item starts
     QSMCacheItemPtr(void *data) {
 	char *ptr = (char*)data;
-	if ( (long)ptr != (((long)ptr+3)&~3) )
-	    qDebug("err, passed a non-aligned data ptr %x", (long)ptr);
+	if ( (Q_PTRINT)ptr != (((Q_PTRINT)ptr+3)&~3) )
+	    qDebug("err, passed a non-aligned data ptr %x", (long)(Q_PTRINT)ptr);
 	d = (QSMCacheItem*)(ptr - sizeof(QSMCacheItem));
     }
     // returns a pointer to the data after the item

@@ -128,7 +128,7 @@ void QCursor::initialize()
 
 HANDLE QCursor::handle() const
 {
-    return (HANDLE)data->id;
+    return (HANDLE)(Q_PTRINT)data->id;
 }
 
 

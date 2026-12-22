@@ -1074,7 +1074,7 @@ QWSServer::QWSServer( int flags, QObject *parent, const char *name ) :
 
 #ifndef QT_NO_QWS_MULTIPROCESS
     if ( !geteuid() ) {
-#if !defined(_OS_FREEBSD_) && !defined(_OS_SOLARIS_)
+#if !defined(_OS_FREEBSD_) && !defined(_OS_SOLARIS_) && !defined(_OS_WINQWS_)
 	if( mount(0, "/var/shm", "shm", 0, 0) ) {
 	    /* This just confuses people with 2.2 kernels
 	    if ( errno != EBUSY )

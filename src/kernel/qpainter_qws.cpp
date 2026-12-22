@@ -224,9 +224,9 @@ void QPainter::redirect( QPaintDevice *pdev, QPaintDevice *replacement )
 	qWarning( "QPainter::redirect: The pdev argument cannot be 0" );
 #endif
     if ( replacement ) {
-	pdev_dict->insert( (long)pdev, replacement );
+	pdev_dict->insert( (Q_PTRINT)pdev, replacement );
     } else {
-	pdev_dict->remove( (long)pdev );
+	pdev_dict->remove( (Q_PTRINT)pdev );
 	if ( pdev_dict->count() == 0 ) {
 	    delete pdev_dict;
 	    pdev_dict = 0;
@@ -412,7 +412,7 @@ bool QPainter::begin( const QPaintDevice *pd )
 
     QWidget *copyFrom = 0;
     if ( pdev_dict ) {				// redirected paint device?
-	pdev = pdev_dict->find( (long)pd );
+	pdev = pdev_dict->find( (Q_PTRINT)pd );
 	if ( pdev ) {
 	    if ( pd->devType() == QInternal::Widget )
 		copyFrom = (QWidget *)pd;	// copy widget settings

@@ -361,7 +361,7 @@ void QMovieFilePrivate::updatePixmapFromImage(const QPoint& off,
         // its an animation, lets see if we converted
         // this frame already.
         QString key;
-        key.sprintf( "%08lx:%04d", ( long )this, framenumber );
+        key.sprintf( "%08lx:%04d", ( long )(Q_PTRINT)this, framenumber );
         if ( !QPixmapCache::find( key, lines ) ) {
             lines.convertFromImage(img);
             QPixmapCache::insert( key, lines );

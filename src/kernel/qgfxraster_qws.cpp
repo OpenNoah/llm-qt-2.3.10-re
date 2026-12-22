@@ -859,8 +859,8 @@ QGfxRasterBase::QGfxRasterBase(unsigned char * b,int w,int h) :
     buffer(b),backcolor(Qt::black),cpen(Qt::black), cbrush(Qt::black)
 {
     // Buffers should always be aligned
-    if(((unsigned long)b) & 0x3) {
-	qDebug("QGfx buffer unaligned: %lx",(unsigned long)b);
+    if(((Q_PTRUINT)b) & 0x3) {
+	qDebug("QGfx buffer unaligned: %lx",(unsigned long)(Q_PTRUINT)b);
     }
     srcpixeltype = pixeltype = NormalPixel;
     is_screen_gfx = buffer==qt_screen->base();
@@ -2216,8 +2216,8 @@ GFX_INLINE void QGfxRaster<depth,type>::calcPacking(
 	    goto unpacked;
 
 	unsigned short int * myptr=(unsigned short int *)m;
-	frontadd=(((unsigned long)myptr)+(x1*2)) & 0x3;
-	backadd=(((unsigned long)myptr)+((x2+1)*2)) & 0x3;
+	frontadd=(((Q_PTRUINT)myptr)+(x1*2)) & 0x3;
+	backadd=(((Q_PTRUINT)myptr)+((x2+1)*2)) & 0x3;
 	if ( frontadd )
 	    frontadd = 4 - frontadd;
 	frontadd >>= 1;
@@ -2229,8 +2229,8 @@ GFX_INLINE void QGfxRaster<depth,type>::calcPacking(
 	    goto unpacked;
 
 	unsigned char * myptr=(unsigned char *)m;
-	frontadd=(((unsigned long)myptr)+x1) & 0x3;
-	backadd=(((unsigned long)myptr)+x2+1) & 0x3;
+	frontadd=(((Q_PTRUINT)myptr)+x1) & 0x3;
+	backadd=(((Q_PTRUINT)myptr)+x2+1) & 0x3;
 	if ( frontadd )
 	    frontadd = 4 - frontadd;
 	count = w-(frontadd+backadd);
@@ -5850,8 +5850,8 @@ memory, false if it's in main RAM.
 
 bool QScreen::onCard(unsigned char * p) const
 {
-    long t=(unsigned long)p;
-    long bmin=(unsigned long)data;
+    Q_PTRINT t=(Q_PTRUINT)p;
+    Q_PTRINT bmin=(Q_PTRUINT)data;
     if ( t < bmin )
 	return FALSE;
     if( t >= bmin+mapsize )
@@ -5868,8 +5868,8 @@ from the start of graphics card memory in offset if it is.
 
 bool QScreen::onCard(unsigned char * p, ulong& offset) const
 {
-    long t=(unsigned long)p;
-    long bmin=(unsigned long)data;
+    Q_PTRINT t=(Q_PTRUINT)p;
+    Q_PTRINT bmin=(Q_PTRUINT)data;
     if ( t < bmin )
 	return FALSE;
     long o = t - bmin;

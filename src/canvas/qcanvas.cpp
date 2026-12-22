@@ -273,21 +273,21 @@ public:
     {
 	// Order same-z objects by identity.
 	if (that.ptr->z()==ptr->z())
-	    return (long)that.ptr <= (long)ptr;
+	    return (Q_PTRINT)that.ptr <= (Q_PTRINT)ptr;
 	return that.ptr->z() <= ptr->z();
     }
     int operator<(const QCanvasItemPtr& that) const
     {
 	// Order same-z objects by identity.
 	if (that.ptr->z()==ptr->z())
-	    return (long)that.ptr < (long)ptr;
+	    return (Q_PTRINT)that.ptr < (Q_PTRINT)ptr;
 	return that.ptr->z() < ptr->z();
     }
     int operator>(const QCanvasItemPtr& that) const
     {
 	// Order same-z objects by identity.
 	if (that.ptr->z()==ptr->z())
-	    return (long)that.ptr > (long)ptr;
+	    return (Q_PTRINT)that.ptr > (Q_PTRINT)ptr;
 	return that.ptr->z() > ptr->z();
     }
     bool operator==(const QCanvasItemPtr& that) const

@@ -3203,7 +3203,7 @@ void QTextCharFormat::createKey()
         << anchor_name << "_"
         << color_.pixel()
         << font_.family() << "_"
-        <<(ulong) custom;
+        <<(ulong)(Q_PTRUINT) custom;
 }
 
 QTextCharFormat &QTextCharFormat::operator=( const QTextCharFormat &fmt )
