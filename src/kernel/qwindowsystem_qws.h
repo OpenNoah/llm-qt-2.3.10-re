@@ -264,6 +264,12 @@ public:
     void closeKeyboard();
 #endif
 
+#ifdef NOAH_QWS_ROOTLESS
+    // Rootless mode: a host window's pointer at pos (QWS coordinates,
+    // not bound to the screen), without the touch panel's hard-key areas
+    // around the screen.
+    static void sendRootlessMouseEvent(const QPoint &pos, int state);
+#endif
     static void setScreenSaver(QWSScreenSaver*);
     static void setScreenSaverIntervals(int* ms, int eventBlockLevel /* = -1 */);
     static void setScreenSaverInterval(int, int eventBlockLevel /* = -1 */);

@@ -1681,6 +1681,14 @@ void QWSServer::sendMouseEvent(const QPoint& pos, int state)
 #endif // end QT_NO_QWS_FSIM
 }
 
+#ifdef NOAH_QWS_ROOTLESS
+void QWSServer::sendRootlessMouseEvent(const QPoint &pos, int state)
+{
+    qwsServer->screenSaverWake();
+    sendMouseEventUnfiltered( pos, state );
+}
+#endif
+
 void QWSServer::sendMouseEventUnfiltered(const QPoint &pos, int state)
 {
     mousePosition = pos;
@@ -1863,6 +1871,21 @@ static int noahGroup( QWSServer *srv, QWSWindow *w )
 	    return info->owner;
     }
     return w ? w->winId() : 0;
+}
+
+/* What a window may be allocated: surface windows and their popups paint
+   into their surface and may lie anywhere; others paint into the screen. */
+static QRegion noahBounds( QWSServer *srv, QWSWindow *w, const QRegion &screen )
+{
+    char *data;
+    int len;
+    if ( w && srv->manager()->getProperty( w->winId(), NOAH_QWS_PROP_SURFACE,
+					   data, len )
+	 && len >= (int)sizeof(NoahSurfaceInfo)
+	 && ((const NoahSurfaceInfo *)data)->magic == NOAH_QWS_SURFACE_MAGIC )
+	return QRegion( -NOAH_QWS_SURFACE_MAX, -NOAH_QWS_SURFACE_MAX,
+			3 * NOAH_QWS_SURFACE_MAX, 3 * NOAH_QWS_SURFACE_MAX );
+    return screen;
 }
 #endif
 
@@ -2906,7 +2929,13 @@ QRegion QWSServer::setWindowRegion(QWSWindow* changingw, QRegion r )
     }
 
     if ( changingw && !changingw->requested_region.isEmpty() )
+#ifdef NOAH_QWS_ROOTLESS
+	changingw->addAllocation( rgnMan, extra_allocation &
+	    ( noah_qws_rootless() ? noahBounds( this, changingw, screenRegion )
+				  : screenRegion ) );
+#else
 	changingw->addAllocation( rgnMan, extra_allocation & screenRegion);
+#endif
     else if (!disablePainting)
 	paintServerRegion();
 
@@ -2916,24 +2945,25 @@ QRegion QWSServer::setWindowRegion(QWSWindow* changingw, QRegion r )
 
 void QWSServer::exposeRegion( QRegion r, int start )
 {
-    r &= screenRegion;
 #ifdef NOAH_QWS_ROOTLESS
     if ( noah_qws_rootless() ) {
-	// per group: what the group's higher windows leave of r
+	// per group: what the group's higher windows leave of r (surface
+	// windows may lie off the screen)
 	QMap<int,QRegion> left;
 	for (uint i=0; i<windows.count(); i++) {
 	    QWSWindow* w = windows.at(i);
 	    int g = noahGroup( this, w );
 	    if ( !left.contains( g ) )
-		left[g] = r;
+		left[g] = r & noahBounds( this, w, screenRegion );
 	    if ( (int)i >= start && !left[g].isEmpty() )
 		w->addAllocation( rgnMan, left[g] );
 	    left[g] -= w->allocation();
 	}
-	dirtyBackground |= r;
+	dirtyBackground |= r & screenRegion;
 	return;
     }
 #endif
+    r &= screenRegion;
 
     for (uint i=start; i<windows.count(); i++) {
 	if ( r.isEmpty() )

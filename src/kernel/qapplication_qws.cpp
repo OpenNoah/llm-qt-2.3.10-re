@@ -1196,15 +1196,23 @@ static QWidget *noah_owner( QWidget *tlw, int depth = 0 )
     return tlw;
 }
 
-static NoahSurface *noah_surface_create( int winId )
+// A surface for a frame of fw x fh: at least the screen's size, rounded
+// up a little to spare reallocations while the host resizes.  The
+// previous surface's contents are copied into it.
+static NoahSurface *noah_surface_create( int winId, int fw, int fh,
+					 NoahSurface *old = 0 )
 {
+    const int round = 64;
     NoahSurface *s = new NoahSurface;
-    // Twice the screen: a frame may start off the screen (its visible
-    // part then lies further into the surface) and be larger than it.
     s->depth = qt_screen->depth();
-    s->width = qt_screen->deviceWidth() * 2;
-    s->height = qt_screen->deviceHeight() * 2;
-    s->linestep = qt_screen->linestep() * 2;
+    s->width = QMIN( QMAX( fw, qt_screen->deviceWidth() ) + round - 1,
+		     NOAH_QWS_SURFACE_MAX ) / round * round;
+    s->height = QMIN( QMAX( fh, qt_screen->deviceHeight() ) + round - 1,
+		      NOAH_QWS_SURFACE_MAX ) / round * round;
+    s->width = QMAX( s->width, qt_screen->deviceWidth() );
+    s->height = QMAX( s->height, qt_screen->deviceHeight() );
+    int bpp = qt_screen->linestep() / qt_screen->deviceWidth();
+    s->linestep = s->width * bpp;
     int size = s->linestep * s->height;
     s->shmid = shmget( IPC_PRIVATE, size, IPC_CREAT | 0600 );
     s->data = s->shmid >= 0 ? (unsigned char *)shmat( s->shmid, 0, 0 )
@@ -1218,7 +1226,17 @@ static NoahSurface *noah_surface_create( int winId )
     // to it until then).
     shmctl( s->shmid, IPC_RMID, 0 );
     memset( s->data, 0, size );
-    noah_surfaces->insert( winId, s );
+    if ( old ) {
+	s->origin = old->origin;
+	int rows = QMIN( old->height, s->height );
+	int bytes = QMIN( old->linestep, s->linestep );
+	for ( int y = 0; y < rows; y++ )
+	    memcpy( s->data + y * s->linestep, old->data + y * old->linestep,
+		    bytes );
+	shmdt( old->data );
+	delete old;
+    }
+    noah_surfaces->replace( winId, s );
     return s;
 }
 
@@ -1250,9 +1268,21 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
     if ( !o )
 	o = noah_owner( w );
     if ( o == w ) {
+	QRect f = r.boundingRect();
 	NoahSurface *s = noah_surfaces->find( winId );
-	if ( !s && !( s = noah_surface_create( winId ) ) )
+	if ( !s && !( s = noah_surface_create( winId, f.width(), f.height() ) ) )
 	    return;     // paints to the screen
+	if ( ( f.width() > s->width || f.height() > s->height )
+	     && s->width < NOAH_QWS_SURFACE_MAX && s->height < NOAH_QWS_SURFACE_MAX ) {
+	    // outgrown: a larger one
+	    NoahSurface *old = noah_surfaces->take( winId );
+	    NoahSurface *n = noah_surface_create( winId, f.width(), f.height(), old );
+	    if ( !n ) {
+		noah_surfaces->insert( winId, old );
+	    } else {
+		s = n;
+	    }
+	}
 	if ( !r.isEmpty() )
 	    s->origin = r.boundingRect().topLeft();
 	info.owner = winId;
@@ -1278,6 +1308,13 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
     info.fy = f.y();
     info.fw = f.width();
     info.fh = f.height();
+    if ( o == w && !r.isEmpty() ) {
+	QSize m = w->minimumSizeHint();
+	if ( m.width() > 0 )
+	    info.minw = m.width() + f.width() - w->width();
+	if ( m.height() > 0 )
+	    info.minh = m.height() + f.height() - w->height();
+    }
 #ifndef QT_NO_QWS_MANAGER
     if ( !r.isEmpty() && f != w->geometry() ) {
 	QRect t = QApplication::qwsDecoration().region( w, w->geometry(),
@@ -1306,7 +1343,8 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
 // children, so a host resize can resize and lay them out.
 static void noah_relax_size( QWidget *w )
 {
-    w->setMinimumSize( 0, 0 );
+    QSize m = w->isTopLevel() ? w->minimumSizeHint() : QSize( 0, 0 );
+    w->setMinimumSize( QMAX( m.width(), 0 ), QMAX( m.height(), 0 ) );
     w->setMaximumSize( QWIDGETSIZE_MAX, QWIDGETSIZE_MAX );
     const QObjectList *ch = w->children();
     if ( !ch )
@@ -1317,8 +1355,9 @@ static void noah_relax_size( QWidget *w )
 	    noah_relax_size( (QWidget *)o );
 }
 
-// The front-end's resize of a surface window to a frame of fw x fh: at
-// most the screen, moved to keep the frame on it.
+// The front-end's resize of a surface window to a frame of fw x fh (up to
+// NOAH_QWS_SURFACE_MAX, not bound to the screen), its top-left moved
+// to (0, 0) or below/right of it.
 static void noah_surface_resize( int winId, int fw, int fh )
 {
     QWidget *w = QWidget::find( (WId)winId );
@@ -1327,17 +1366,17 @@ static void noah_surface_resize( int winId, int fw, int fh )
     noah_relax_size( w );
     // A maximized window becomes a normal one, whose decoration differs:
     // measure it again after the first try.
-    int sw = qt_screen->width(), sh = qt_screen->height();
+    const int sw = NOAH_QWS_SURFACE_MAX, sh = NOAH_QWS_SURFACE_MAX;
     for ( int pass = 0; pass < 2; pass++ ) {
 	const NoahSurfaceInfo *info =
 	    (const NoahSurfaceInfo *)(*noah_infos)[winId].data();
 	QRect f( info->fx, info->fy, info->fw, info->fh );
 	QRect g = w->geometry();
 	int dw = f.width() - g.width(), dh = f.height() - g.height();
-	int w1 = QMIN( QMAX( fw, dw + 1 ), sw );
-	int h1 = QMIN( QMAX( fh, dh + 1 ), sh );
-	int fx = QMAX( 0, QMIN( f.x(), sw - w1 ) );
-	int fy = QMAX( 0, QMIN( f.y(), sh - h1 ) );
+	int w1 = QMIN( QMAX( QMAX( fw, info->minw ), dw + 1 ), sw );
+	int h1 = QMIN( QMAX( QMAX( fh, info->minh ), dh + 1 ), sh );
+	int fx = QMAX( 0, f.x() );
+	int fy = QMAX( 0, f.y() );
 	if ( QRect( fx, fy, w1, h1 ) == f )
 	    break;
 	w->setGeometry( fx + g.x() - f.x(), fy + g.y() - f.y(), w1 - dw, h1 - dh );

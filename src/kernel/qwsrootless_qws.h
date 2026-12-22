@@ -5,11 +5,13 @@
  * own instead of the shared screen, so a host front-end can show each one
  * as a separate window.
  *
- *   surface   a SysV shared memory segment twice the screen's width and
- *             height (the screen's depth), holding the window frame
- *             (decoration included) at its top-left corner; only the
- *             frame's part on the screen is painted, as the server
- *             allocates no more
+ *   surface   a SysV shared memory segment (the screen's depth) holding
+ *             the window frame (decoration included) at its top-left
+ *             corner; at least the screen's size, replaced by a larger
+ *             one (contents copied) when the frame outgrows it, up to
+ *             NOAH_QWS_SURFACE_MAX.  Surface windows and their popups are
+ *             not bound to the screen: the server allocates them their
+ *             whole region wherever it lies
  *   group     a surface's window and its popups (WType_Popup, WStyle_Tool:
  *             menus, tool tips), which paint into the same surface at
  *             their place relative to it; the server clips windows
@@ -48,12 +50,18 @@ struct NoahSurfaceInfo {
                            NOAH_QWS_CHANNEL<pid> takes
                            resize(int winId, int frameWidth, int frameHeight)
                            - the window's and its children's size limits
-                           (the vendor's setFixedSize) are lifted, and the
-                           window resized and moved to keep its frame on
-                           the screen */
+                           (the vendor's setFixedSize) are lifted, the
+                           window's minimum set to its minimumSizeHint(),
+                           and it is resized, its frame's top-left moved
+                           to (0, 0) or below/right of it */
+    int minw, minh;     /* the smallest frame a resize gives: from the
+                           window's minimumSizeHint() (0: none) */
 };
 
 #define NOAH_QWS_CHANNEL "NOAH/Rootless/"
+
+/* The largest surface (and frame) width and height. */
+#define NOAH_QWS_SURFACE_MAX 4096
 
 enum {
     NOAH_QWS_SURFACE_DIALOG = 1,    /* has a parent (transient) */
