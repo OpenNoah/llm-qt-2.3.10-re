@@ -79,6 +79,8 @@
 #include "qwsrootless_qws.h"
 #include "qintdict.h"
 #include "qmap.h"
+#include "qimage.h"
+#include "qpixmap.h"
 #include <sys/ipc.h>
 #include <sys/shm.h>
 #endif
@@ -1157,6 +1159,7 @@ struct NoahSurface {
 
 static QIntDict<NoahSurface> *noah_surfaces = 0;   // by window id
 static void noah_surface_resize( int winId, int fw, int fh );
+static QSize noah_fallback_minimum( QWidget *w );
 
 // The client's channel for the front-end's requests (qwsrootless_qws.h).
 class NoahRootlessChannel : public QCopChannel
@@ -1312,6 +1315,8 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
     info.fh = f.height();
     if ( o == w && !r.isEmpty() ) {
 	QSize m = w->minimumSizeHint();
+	if ( !m.isValid() )
+	    m = noah_fallback_minimum( w );
 	if ( m.width() > 0 )
 	    info.minw = m.width() + f.width() - w->width();
 	if ( m.height() > 0 )
@@ -1341,20 +1346,170 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
 		      QWSPropertyManager::PropReplace, data );
 }
 
-// Lifts the size limits (the vendor's setFixedSize) of w and its
-// children, so a host resize can resize and lay them out.
+// Lifts a window's size limits (the vendor's setFixedSize), so a host
+// resize can resize it; its minimum becomes its minimumSizeHint().  Its
+// children keep theirs (layouts rely on them) unless something stretches
+// them.
 static void noah_relax_size( QWidget *w )
 {
     QSize m = w->isTopLevel() ? w->minimumSizeHint() : QSize( 0, 0 );
     w->setMinimumSize( QMAX( m.width(), 0 ), QMAX( m.height(), 0 ) );
     w->setMaximumSize( QWIDGETSIZE_MAX, QWIDGETSIZE_MAX );
+}
+
+// The fallback layout for host-resized windows without one: the vendor
+// places children at fixed positions (often over a background picture of
+// the window's size).  Unless the window lays itself out (a QLayout, or a
+// child object named NOAH_QWS_OWN_LAYOUT), at a host resize:
+//  - its background pixmap stretches to the window;
+//  - in width, scroll views (lists, icon views, text editors), line
+//    edits, combo boxes and children spanning most of it (panels, tab
+//    widgets) stretch with it;
+//  - in height, scroll views and children spanning most of it stretch;
+//    children in the bottom quarter (button rows) keep their distance
+//    from the bottom, in the top quarter from the top;
+//  - otherwise children keep their size, centred where their vendor
+//    centre falls in the stretched window.
+// Then the window repaints (the vendor's often do not erase).  The vendor
+// geometry is recorded at the window's first host resize.
+struct NoahFallbackChild {
+    NoahFallbackChild() : xmode( 0 ), ymode( 0 ) {}
+    QGuardedPtr<QWidget> w;
+    QRect r;
+    int xmode;          // 0 centred, 1 stretch
+    int ymode;          // 0 centred, 1 stretch, 2 bottom, 3 top
+};
+struct NoahFallback {
+    QSize base;
+    QPixmap bg;
+    QImage bgImage;
+    QValueList<NoahFallbackChild> children;
+};
+static QIntDict<NoahFallback> *noah_fallbacks = 0;   // by window id
+
+static bool noah_lays_out( QWidget *w )
+{
+    if ( w->child( NOAH_QWS_OWN_LAYOUT ) )
+	return TRUE;
     const QObjectList *ch = w->children();
     if ( !ch )
-	return;
+	return FALSE;
     QObjectListIt it( *ch );
     for ( QObject *o; ( o = it.current() ); ++it )
-	if ( o->isWidgetType() && !((QWidget *)o)->isTopLevel() )
-	    noah_relax_size( (QWidget *)o );
+	if ( o->inherits( "QLayout" ) )
+	    return TRUE;
+    return FALSE;
+}
+
+static NoahFallback *noah_fallback( QWidget *w )
+{
+    if ( !noah_fallbacks ) {
+	noah_fallbacks = new QIntDict<NoahFallback>;
+	noah_fallbacks->setAutoDelete( TRUE );
+    }
+    NoahFallback *f = noah_fallbacks->find( w->winId() );
+    if ( f || noah_lays_out( w ) )
+	return f;
+    f = new NoahFallback;
+    f->base = w->size();
+    if ( w->backgroundPixmap() && !w->backgroundPixmap()->isNull() ) {
+	f->bg = *w->backgroundPixmap();
+	f->bgImage = f->bg.convertToImage();
+    }
+    const QObjectList *ch = w->children();
+    if ( ch ) {
+	QObjectListIt it( *ch );
+	for ( QObject *o; ( o = it.current() ); ++it ) {
+	    if ( !o->isWidgetType() || ((QWidget *)o)->isTopLevel() )
+		continue;
+	    QWidget *c = (QWidget *)o;
+	    NoahFallbackChild fc;
+	    fc.w = c;
+	    fc.r = c->geometry();
+	    const QRect &r = fc.r;
+	    const int bw = f->base.width(), bh = f->base.height();
+	    bool scroll = c->inherits( "QScrollView" ) || c->inherits( "QListBox" );
+	    if ( scroll || c->inherits( "QLineEdit" ) || c->inherits( "QComboBox" )
+		 || r.width() * 5 >= bw * 4 )
+		fc.xmode = 1;
+	    if ( scroll || r.height() * 5 >= bh * 3 )
+		fc.ymode = 1;
+	    else if ( r.top() * 4 >= bh * 3 )
+		fc.ymode = 2;
+	    else if ( r.bottom() * 4 < bh )
+		fc.ymode = 3;
+	    if ( fc.xmode || fc.ymode == 1 ) {
+		c->setMinimumSize( 0, 0 );
+		c->setMaximumSize( QWIDGETSIZE_MAX, QWIDGETSIZE_MAX );
+	    }
+	    f->children.append( fc );
+	}
+    }
+    noah_fallbacks->insert( w->winId(), f );
+    return f;
+}
+
+// A window on the fallback layout shrinks to 3/4 of its vendor size: the
+// size at its first host resize, before that its fixed size.
+static QSize noah_fallback_minimum( QWidget *w )
+{
+    NoahFallback *f = noah_fallbacks ? noah_fallbacks->find( w->winId() ) : 0;
+    QSize base;
+    if ( f )
+	base = f->base;
+    else if ( w->minimumSize() == w->maximumSize() && !noah_lays_out( w ) )
+	base = w->size();
+    else
+	return QSize();
+    return QSize( base.width() * 3 / 4, base.height() * 3 / 4 );
+}
+
+static void noah_fallback_apply( QWidget *w, NoahFallback *f )
+{
+    const QSize s = w->size();
+    if ( f->base.isEmpty() || s.isEmpty() )
+	return;
+    if ( !f->bgImage.isNull() ) {
+	QPixmap pm;
+	if ( s == f->base )
+	    pm = f->bg;
+	else
+	    pm.convertFromImage( f->bgImage.smoothScale( s.width(), s.height() ) );
+	w->setBackgroundPixmap( pm );
+    }
+#define NOAH_SX(x) ( (x) * s.width() / f->base.width() )
+#define NOAH_SY(y) ( (y) * s.height() / f->base.height() )
+    QValueList<NoahFallbackChild>::Iterator it;
+    for ( it = f->children.begin(); it != f->children.end(); ++it ) {
+	QWidget *c = (*it).w;
+	if ( !c )
+	    continue;
+	const QRect &r = (*it).r;
+	int x = NOAH_SX( r.left() ), y = NOAH_SY( r.top() );
+	int cw = NOAH_SX( r.right() + 1 ) - x, ch = NOAH_SY( r.bottom() + 1 ) - y;
+	if ( (*it).xmode == 0 ) {
+	    x = NOAH_SX( 2 * r.x() + r.width() ) / 2 - r.width() / 2;
+	    cw = r.width();
+	}
+	switch ( (*it).ymode ) {
+	case 0:
+	    y = NOAH_SY( 2 * r.y() + r.height() ) / 2 - r.height() / 2;
+	    ch = r.height();
+	    break;
+	case 2:
+	    y = s.height() - ( f->base.height() - r.y() );
+	    ch = r.height();
+	    break;
+	case 3:
+	    y = r.y();
+	    ch = r.height();
+	    break;
+	}
+	c->setGeometry( x, y, cw, ch );
+    }
+    w->repaint( TRUE );
+#undef NOAH_SX
+#undef NOAH_SY
 }
 
 // The front-end's resize of a surface window to a frame of fw x fh (up to
@@ -1365,6 +1520,7 @@ static void noah_surface_resize( int winId, int fw, int fh )
     QWidget *w = QWidget::find( (WId)winId );
     if ( !w || !w->isTopLevel() || !noah_infos->contains( winId ) )
 	return;
+    NoahFallback *fallback = noah_fallback( w );     // before any change
     noah_relax_size( w );
     (*noah_hostsized)[winId] = 1;
     // A maximized window becomes a normal one, whose decoration differs:
@@ -1384,6 +1540,8 @@ static void noah_surface_resize( int winId, int fw, int fh )
 	    break;
 	w->setGeometry( fx + g.x() - f.x(), fy + g.y() - f.y(), w1 - dw, h1 - dh );
     }
+    if ( fallback )
+	noah_fallback_apply( w, fallback );
 }
 
 static void noah_surface_destroy( int winId )
@@ -1393,6 +1551,8 @@ static void noah_surface_destroy( int winId )
     noah_owners->remove( winId );
     noah_infos->remove( winId );
     noah_hostsized->remove( winId );
+    if ( noah_fallbacks )
+	noah_fallbacks->remove( winId );
     NoahSurface *s = noah_surfaces->take( winId );
     if ( s ) {
 	shmdt( s->data );

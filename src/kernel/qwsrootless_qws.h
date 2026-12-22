@@ -49,16 +49,21 @@ struct NoahSurfaceInfo {
     int pid;            /* the client process: its QCop channel
                            NOAH_QWS_CHANNEL<pid> takes
                            resize(int winId, int frameWidth, int frameHeight)
-                           - the window's and its children's size limits
-                           (the vendor's setFixedSize) are lifted, the
-                           window's minimum set to its minimumSizeHint(),
-                           and it is resized, its frame's top-left moved
-                           to (0, 0) or below/right of it */
+                           - the window's size limits (the vendor's
+                           setFixedSize) are lifted, its minimum set to
+                           its minimumSizeHint(), and it is resized, its
+                           frame's top-left moved to (0, 0) or
+                           below/right of it; a window without a layout
+                           gets a fallback one (NOAH_QWS_OWN_LAYOUT) */
     int minw, minh;     /* the smallest frame a resize gives: from the
                            window's minimumSizeHint() (0: none) */
 };
 
 #define NOAH_QWS_CHANNEL "NOAH/Rootless/"
+
+/* A window with a child object of this name lays itself out at host
+ * resizes (else, without a QLayout, a fallback places its children). */
+#define NOAH_QWS_OWN_LAYOUT "noah-qws-own-layout"
 
 /* The largest surface (and frame) width and height. */
 #define NOAH_QWS_SURFACE_MAX 4096
