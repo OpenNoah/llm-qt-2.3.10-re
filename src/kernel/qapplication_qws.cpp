@@ -1870,6 +1870,10 @@ static void noah_fallback_apply( QWidget *w, NoahFallback *f )
 #undef NOAH_SY
 }
 
+// Set while the host resizes a window: other resizes are the application's
+// (setFixedSize(), showMaximized()).
+bool noah_qws_host_resizing = FALSE;
+
 // The front-end's resize of a surface window to a frame of fw x fh (up to
 // NOAH_QWS_SURFACE_MAX, not bound to the screen), its top-left moved
 // to (0, 0) or below/right of it.
@@ -1884,6 +1888,7 @@ static void noah_surface_resize( int winId, int fw, int fh )
     // A maximized window becomes a normal one, whose decoration differs:
     // measure it again after the first try.
     const int sw = NOAH_QWS_SURFACE_MAX, sh = NOAH_QWS_SURFACE_MAX;
+    noah_qws_host_resizing = TRUE;
     for ( int pass = 0; pass < 2; pass++ ) {
 	const NoahSurfaceInfo *info =
 	    (const NoahSurfaceInfo *)(*noah_infos)[winId].data();
@@ -1898,6 +1903,7 @@ static void noah_surface_resize( int winId, int fw, int fh )
 	    break;
 	w->setGeometry( fx + g.x() - f.x(), fy + g.y() - f.y(), w1 - dw, h1 - dh );
     }
+    noah_qws_host_resizing = FALSE;
     if ( fallback )
 	noah_fallback_apply( w, fallback );
 }
