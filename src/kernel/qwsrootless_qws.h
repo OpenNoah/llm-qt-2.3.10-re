@@ -91,6 +91,9 @@ enum NoahView { NoahViewScaled, NoahViewActual, NoahViewBelow };
  * first window is shown; max is the largest content. */
 void noah_qws_set_stage( const QSize &max );
 void noah_qws_set_view( QWidget *tlw, NoahView view, const QSize &content = QSize() );
+/* Client side: the part of an undecorated window (its coordinates) that
+ * drags the host window, as a title does.  Clicks there still reach it. */
+void noah_qws_set_title( QWidget *tlw, const QRect &area );
 /* QWidget::reparent() gave a window a new id. */
 void noah_qws_new_id( int oldId, int newId );
 

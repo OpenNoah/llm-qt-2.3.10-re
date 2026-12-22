@@ -1228,6 +1228,7 @@ static NoahRootlessChannel *noah_channel = 0;
 static QMap<int,int> *noah_owners = 0;            // popup -> surface window
 static QMap<int,QByteArray> *noah_infos = 0;      // the property last set
 static QMap<int,int> *noah_hostsized = 0;         // resized by the host
+static QMap<int,QRect> *noah_titles = 0;          // noah_qws_set_title()
 static QMap<int,QRegion> *noah_shown = 0;         // shown: the region requested
 
 static bool noah_popup_like( const QWidget *w )
@@ -1522,6 +1523,13 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
 	}
     }
 #endif
+    if ( !r.isEmpty() && noah_titles && noah_titles->contains( winId ) ) {
+	const QRect t = (*noah_titles)[winId];
+	info.tx = w->geometry().x() + t.x() - f.x();
+	info.ty = w->geometry().y() + t.y() - f.y();
+	info.tw = t.width();
+	info.th = t.height();
+    }
 
     QByteArray data( sizeof(info) );
     memcpy( data.data(), &info, sizeof(info) );
@@ -1679,12 +1687,21 @@ void noah_qws_set_view( QWidget *tlw, NoahView view, const QSize &content )
     noah_stage_update();
 }
 
+void noah_qws_set_title( QWidget *tlw, const QRect &area )
+{
+    if ( !noah_titles )
+	noah_titles = new QMap<int,QRect>;
+    noah_titles->insert( tlw->winId(), area );
+}
+
 // A window got a new id (reparent(), as in showFullScreen()): it keeps its
 // mark.
 void noah_qws_new_id( int oldId, int newId )
 {
     if ( noah_stage && noah_stage->views.contains( oldId ) )
 	noah_stage->views[newId] = NoahStageView( noah_stage->views[oldId] );
+    if ( noah_titles && noah_titles->contains( oldId ) )
+	noah_titles->insert( newId, QRect( (*noah_titles)[oldId] ) );
 }
 
 // Lifts a window's size limits (the vendor's setFixedSize), so a host
