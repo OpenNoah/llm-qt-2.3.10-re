@@ -1485,6 +1485,12 @@ static void noah_surface_request( QWSDisplay *dpy, int winId, const QRegion &r )
 	}
 	if ( w->isModal() )
 	    info.flags |= NOAH_QWS_SURFACE_MODAL;
+	if ( w->children() ) {
+	    QObjectListIt it( *w->children() );
+	    for ( QObject *c; ( c = it.current() ); ++it )
+		if ( !qstrcmp( c->name(), NOAH_QWS_WHOLE ) )
+		    info.flags |= NOAH_QWS_SURFACE_WHOLE;
+	}
     } else {
 	// an overlay that had a surface of its own paints into o's now
 	if ( NoahSurface *own = noah_surfaces->take( winId ) ) {
@@ -1747,14 +1753,13 @@ static QIntDict<NoahFallback> *noah_fallbacks = 0;   // by window id
 
 static bool noah_lays_out( QWidget *w )
 {
-    if ( w->child( NOAH_QWS_OWN_LAYOUT ) )
-	return TRUE;
     const QObjectList *ch = w->children();
     if ( !ch )
 	return FALSE;
     QObjectListIt it( *ch );
     for ( QObject *o; ( o = it.current() ); ++it )
-	if ( o->inherits( "QLayout" ) )
+	// (child() would find those of windows opened from this one)
+	if ( !qstrcmp( o->name(), NOAH_QWS_OWN_LAYOUT ) || o->inherits( "QLayout" ) )
 	    return TRUE;
     return FALSE;
 }

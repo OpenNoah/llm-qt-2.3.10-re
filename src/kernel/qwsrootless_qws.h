@@ -66,6 +66,11 @@ struct NoahSurfaceInfo {
  * resizes (else, without a QLayout, a fallback places its children). */
 #define NOAH_QWS_OWN_LAYOUT "noah-qws-own-layout"
 
+/* A window with a child object of this name is shown whole even where its
+ * frame is larger than the screen (else the host shows what is on the
+ * screen, until it resizes the window). */
+#define NOAH_QWS_WHOLE "noah-qws-whole"
+
 /*
  * The stage: for an app that is a sequence of pictures of the device's
  * screen (engspirit), with every page a new top-level window at 0,0 of the
@@ -112,7 +117,8 @@ void noah_qws_new_id( int oldId, int newId );
 enum {
     NOAH_QWS_SURFACE_DIALOG = 1,    /* has a parent (transient) */
     NOAH_QWS_SURFACE_MODAL = 2,
-    NOAH_QWS_SURFACE_POPUP = 4
+    NOAH_QWS_SURFACE_POPUP = 4,
+    NOAH_QWS_SURFACE_WHOLE = 8      /* NOAH_QWS_WHOLE */
 };
 
 /* NOAH_QWS_ROOTLESS=1 in the environment */
