@@ -1688,8 +1688,19 @@ void noah_qws_set_view( QWidget *tlw, NoahView view, const QSize &content )
     NoahStageView v;
     v.view = view;
     v.content = content.isValid() ? content : tlw->size();
-    noah_stage->views[tlw->winId()] = v;
-    noah_stage_fit( tlw->winId() );
+    const int id = tlw->winId();
+    const bool was = noah_stage->views.contains( id )
+		     && noah_stage->views[id].view == NoahViewActual;
+    noah_stage->views[id] = v;
+    if ( view != NoahViewBelow ) {      // it may be shown already
+	QMap<int,NoahStage::Base>::Iterator it;
+	for ( it = noah_stage->bases.begin(); it != noah_stage->bases.end(); ++it )
+	    if ( it.data().id == id )
+		it.data().actual = view == NoahViewActual;
+    }
+    if ( was && view == NoahViewScaled )
+	tlw->setGeometry( 0, 0, qt_screen->width(), qt_screen->height() );
+    noah_stage_fit( id );
     noah_stage_update();
 }
 
