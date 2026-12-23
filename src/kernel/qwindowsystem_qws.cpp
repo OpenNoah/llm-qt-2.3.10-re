@@ -1560,46 +1560,76 @@ void QWSServer::setDefaultKeyboard( const char *k )
     defaultKeyboard = k;
 }
 
-// np1501 vendor: screen-edge key zones -- pointer events inside the
-// zones are swallowed while the pointer is down
+// np1501 vendor: the touch panel reaches beyond the 320x240 screen; there
+// are key zones along three edges.  Panel positions of the zones:
+//
+//	left	x -31 ..  -1	7 keys of 40 lines each
+//	right	x 321 .. 343	7 keys of 40 lines each
+//	below	y 241 .. 276	5 keys of 64 columns each
+//
+// A press inside a zone is swallowed.  The key code that belongs to it is
+// looked up in the tables below, which run from top to bottom (left_key,
+// right_key) or from left to right (down_key), but it is not sent anywhere.
+//
+// Only the first event of a stroke is tested; the pointer may move into a
+// zone while it is down, and the release is always handled as usual.
+//
+// x == 320 gives index 5 below the screen, which is past the end of the
+// table (as in the vendor's code).
+
+// TRUE from the first press until the release
 static bool mouse_down = FALSE;
 
-static const int left_key[7]  = { 0x1035, 0x1036, 0x1037, 0x1038,
-				  0x1039, 0x103a, 0x103b };  // Key_F6 .. Key_F12
-static const int right_key[7] = { 0x103c, 0x103d, 0x103e, 0x103f,
-				  0x1040, 0x1041, 0x1042 };  // Key_F13 .. Key_F19
-static const int down_key[5]  = { 0x1044, 0x1045, 0x1046, 0x1047,
-				  0x1048 };               // Key_F21 .. Key_F25
+
+static const int left_key[7] = {
+    0x1035,	// Key_F6
+    0x1036,	// Key_F7
+    0x1037,	// Key_F8
+    0x1038,	// Key_F9
+    0x1039,	// Key_F10
+    0x103a,	// Key_F11
+    0x103b,	// Key_F12
+};
+static const int right_key[7] = {
+    0x103c,	// Key_F13
+    0x103d,	// Key_F14
+    0x103e,	// Key_F15
+    0x103f,	// Key_F16
+    0x1040,	// Key_F17
+    0x1041,	// Key_F18
+    0x1042,	// Key_F19
+};
+static const int down_key[5] = {
+    0x1044,	// Key_F21
+    0x1045,	// Key_F22
+    0x1046,	// Key_F23
+    0x1047,	// Key_F24
+    0x1048,	// Key_F25
+};
 
 /*!
   Send a mouse event.
 */
 void QWSServer::sendMouseEvent(const QPoint& pos, int state)
 {
-    if ( state ) {
-	if ( !mouse_down ) {
-	    mouse_down = 1;
-	    int x = pos.x();
-	    int y = pos.y();
-	    if ( (unsigned)(x + 31) < 375 && y >= 0 && y < 277 ) {
-		int key = 0xffff;
-		if ( (unsigned)(x + 31) < 31 )
-		    key = left_key[ y / 40 ];
-		else if ( x < 321 ) {
-		    if ( y >= 241 ) {
-			if ( x < 0 )
-			    x += 63;
-			key = down_key[ x >> 6 ];
-		    }
-		} else
-		    key = right_key[ y / 40 ];
-		if ( key != 0xffff )
-		    return;
-	    }
+    if ( state && !mouse_down ) {
+	mouse_down = TRUE;
+	int x = pos.x();
+	int y = pos.y();
+	if ( x >= -31 && x < 344 && y >= 0 && y < 277 ) {
+	    int key = 0xffff;
+	    if ( x >= -31 && x < 0 )
+		key = left_key[ y / 40 ];
+	    else if ( x > 320 )
+		key = right_key[ y / 40 ];
+	    else if ( y > 240 )
+		key = down_key[ x / 64 ];
+	    if ( key != 0xffff )
+		return;
 	}
-    } else {
-	mouse_down = 0;
     }
+    if ( !state )
+	mouse_down = FALSE;
 
     bool block = qwsServer->d->screensaverblockevent(MOUSE, qwsServer->screensaverinterval, state);
 #ifdef EVENT_BLOCK_DEBUG
@@ -1873,15 +1903,19 @@ void QWSServer::sendKeyEventUnfiltered(int unicode, int keycode, int modifiers, 
     QWSWindow *win = keyboardGrabber ? keyboardGrabber :
 	qwsServer->focusw;
 
-    // np1501 vendor: key releases are delivered only to the window that
-    // received the press -- otherwise swallow (stuck-key guard)
+    // np1501 vendor: a key release is delivered only to the window that got
+    // the last key press; otherwise it is dropped.  Without this a window that
+    // appears between press and release (a dialog opened by the key, for
+    // example) would get a release without a press.
+    //
+    // prewin is kept as it is when there is no focus window, and it is not
+    // cleared when the window goes away: it is only compared, never used.
+    // A release with no press before it is delivered.
     static QWSWindow *prewin;
-    if ( isPress ) {
-	if ( win )
-	    prewin = win;
-    } else if ( prewin && win != prewin ) {
+    if ( isPress && win )
+	prewin = win;
+    if ( !isPress && prewin && win != prewin )
 	return;
-    }
 
     event.simpleData.window = win ? win->winId() : 0;
 

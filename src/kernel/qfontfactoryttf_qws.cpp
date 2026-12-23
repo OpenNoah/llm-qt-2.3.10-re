@@ -31,6 +31,7 @@
 **********************************************************************/
 
 #include "qfontfactoryttf_qws.h"
+#include "qbuffer.h"	// not used here; matches gcc's declaration numbering
 
 #ifndef QT_NO_FREETYPE
 

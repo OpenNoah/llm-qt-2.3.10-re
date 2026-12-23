@@ -36,6 +36,7 @@
 **********************************************************************/
 
 #include "qlineedit.h"
+#include "qwhatsthis.h"	// not used here; matches gcc's declaration numbering
 #ifndef QT_NO_LINEEDIT
 #include "qpainter.h"
 #include "qdrawutil.h"
@@ -382,7 +383,6 @@ void QLineEdit::selectAll()
 }
 
 
-
 /*!
   Deselects all text (i.e. removes marking) and leaves the cursor at the
   current position.
@@ -434,7 +434,6 @@ QString QLineEdit::displayText() const
     }
     return res;
 }
-
 
 
 /*!
@@ -835,19 +834,6 @@ void QLineEdit::keyPressEvent( QKeyEvent *e )
 
 static QCopChannel *channel = 0;   // vendor np1500: QCop channel to the widget
 
-void QLineEdit::qcopReceive( const QCString &msg, const QByteArray &data )
-{
-    if ( !hasFocus() )
-	return;
-    // vendor: inline qstrcmp( literal, msg.data() ) (NULL data -> 0 - literal)
-    if ( qstrcmp( "setCurInputMethod(unsigned short)", msg.data() ) == 0 ) {
-	QDataStream ds( data, IO_ReadOnly ); // np1501 vendor: no arr temp (by-value copy from data)
-	ds >> curInputMethod;
-	bChooseIME = FALSE;
-    } else if ( qstrcmp( "chooseIME()", msg.data() ) == 0 ) {
-	bChooseIME = TRUE;
-    }
-}
 
 void QLineEdit::focusInEvent( QFocusEvent * e)
 {
@@ -861,9 +847,15 @@ void QLineEdit::focusInEvent( QFocusEvent * e)
 	selectAll();
     d->pmDirty = TRUE;
     repaint( FALSE );
-    // vendor np1500: announce IME state to the QPE/IME daemon
-    if ( !isReadOnly() && inputMethodEnable
-	 && ( e->reason() != QFocusEvent::ActiveWindow || !bChooseIME ) ) {
+    // vendor np1500: announce IME state to the QPE/IME daemon; nothing is sent
+    // on re-activation after the user picked an input method
+    if ( isReadOnly() || !inputMethodEnable ) {
+	QCopChannel::send( "QPE/IME", "hideInputMethod()" );
+    } else {
+	if ( e->reason() == QFocusEvent::ActiveWindow ) {
+	    if ( bChooseIME )
+		return;
+	}
 	if ( !channel )
 	    channel = new QCopChannel( "QPE/QLineEdit" );
 	channel->disconnect( SIGNAL( received(const QCString&,const QByteArray&) ),
@@ -878,8 +870,6 @@ void QLineEdit::focusInEvent( QFocusEvent * e)
 	QDataStream ds2( arr2, IO_WriteOnly );
 	ds2 << curInputMethod;
 	QCopChannel::send( "QPE/IME", "showInputMethodFocusIn(unsigned short)", arr2 );
-    } else {
-	QCopChannel::send( "QPE/IME", "hideInputMethod()" );
     }
 }
 
@@ -917,6 +907,22 @@ void QLineEdit::focusOutEvent( QFocusEvent * e )
 */
 void QLineEdit::leaveEvent( QEvent * )
 {
+}
+
+// np1500 vendor: report the cursor's top and bottom (global Y) to the input
+// method daemon when they changed
+static inline void reportCursorPos( int top, int bottom )
+{
+    if ( top != QLineEdit::CursorLastTopY || bottom != QLineEdit::CursorLastBotY ) {
+	QLineEdit::CursorLastTopY = top;
+	QLineEdit::CursorLastBotY = bottom;
+	QByteArray arr;
+	QDataStream ds( arr, IO_WriteOnly );
+	ds << QLineEdit::CursorLastTopY << QLineEdit::CursorLastBotY;
+	QCopChannel::send( "QPE/IME", "cursorPosChanged(int,int)", arr );
+	qDebug( "##########cursor top Y:%d, cursor bot Y:%d#########\n",
+		QLineEdit::CursorLastTopY, QLineEdit::CursorLastBotY );
+    }
 }
 
 extern QPoint qt_backgroundOffset(const QWidget *w);
@@ -1012,7 +1018,6 @@ void QLineEdit::paintEvent( QPaintEvent *e )
 	x += w;
 
 
-
 	w = fm.width( after );
 	if ( x < d->pm->width() && x + w >= 0 ) {
 	    p.setPen( g.text() );
@@ -1053,22 +1058,12 @@ void QLineEdit::paintEvent( QPaintEvent *e )
 #endif
 	     d->cursorRepaintRect.intersects( e->rect() ) ) {
 	    p.setPen( colorGroup().text() );
-	    // vendor np1500: report cursor position changes (global Y coords)
-	    // to the IME daemon; dedup via the CursorLast* statics
+	    // vendor np1500
 	    QPoint vTop( curXPos, curYTop );
-	    QPoint vBot( curXPos, curYBot );
 	    QPoint gTop = mapToGlobal( vTop );
+	    QPoint vBot( curXPos, curYBot );
 	    QPoint gBot = mapToGlobal( vBot );
-	    if ( gTop.y() != CursorLastTopY || gBot.y() != CursorLastBotY ) {
-		CursorLastTopY = gTop.y();
-		CursorLastBotY = gBot.y();
-		QByteArray arr;
-		QDataStream ds( arr, IO_WriteOnly );
-		ds << CursorLastTopY << CursorLastBotY;
-		QCopChannel::send( "QPE/IME", "cursorPosChanged(int,int)", arr );
-		qDebug( "##########cursor top Y:%d, cursor bot Y:%d#########\n",
-			CursorLastTopY, CursorLastBotY );
-	    }
+	    reportCursorPos( gTop.y(), gBot.y() );
 	    p.drawLine( curXPos, curYTop, curXPos, curYBot );
 	    if ( style() != WindowsStyle ) {
 		p.drawLine( curXPos - 2, curYTop, curXPos + 2, curYTop );
@@ -1299,7 +1294,10 @@ void QLineEdit::imComposeEvent( QIMEvent *e )
     test.remove( d->preeditStart, d->preeditLength );
 
     // vendor np1500: guard preedit insert against maxLength
-    if ( test.length() + 1 < maxLength() ) {
+    if ( test.length() + 1 >= maxLength() ) {
+	e->accept();
+	return;
+    }
     d->preeditLength = e->text().length();
     test.insert( d->preeditStart, e->text() );
 
@@ -1324,9 +1322,6 @@ void QLineEdit::imComposeEvent( QIMEvent *e )
 
     ed = TRUE;
     emit textChanged( tbuf );
-    } else {
-	e->accept();
-    }
 }
 
 void QLineEdit::forceIMEnd()
@@ -1523,6 +1518,7 @@ void QLineEdit::doDrag()
     tdo->drag();
 }
 
+
 #endif // QT_NO_DRAGANDDROP
 
 /*!\reimp
@@ -1572,6 +1568,7 @@ void QLineEdit::mouseMoveEvent( QMouseEvent *e )
 	repaintArea( m1, mousePos );
     }
 }
+
 
 /*!\reimp
 */
@@ -1916,7 +1913,6 @@ void QLineEdit::clipboardChanged()
 }
 
 
-
 int QLineEdit::lastCharVisible() const
 {
     int tDispWidth = width() - (frameW()*2 + 4);
@@ -1934,7 +1930,6 @@ int QLineEdit::maxMark() const
 {
     return markAnchor > markDrag ? markAnchor : markDrag;
 }
-
 
 
 /*!  Sets the line edit to draw itself inside a frame if \a
@@ -2040,7 +2035,6 @@ bool QLineEdit::isReadOnly() const
 }
 
 
-
 /*!
   Returns a recommended size for the widget.
 
@@ -2067,7 +2061,6 @@ QSize QLineEdit::sizeHint() const
 }
 
 
-
 /*!
   Returns a minimum size for the line edit.
 
@@ -2091,7 +2084,6 @@ QSize QLineEdit::minimumSizeHint() const
 	return QSize( w + 4, h + 4 );
     }
 }
-
 
 
 /*!\reimp
@@ -2197,28 +2189,6 @@ void QLineEdit::blinkSlot()
     }
 }
 
-// vendor np1500: IME char feedback — connected to signalCursorPosChange() in init()
-void QLineEdit::slotCursorPosChange()
-{
-    if ( curInputMethod & 0x18 ) {
-	QString t = text();
-	if ( !t.isNull() && !text().isEmpty() ) {
-	    int pos = cursorPosition();
-	    int i = pos > 0 ? pos - 1 : 0;
-	    QByteArray arr;
-	    QDataStream ds( arr, IO_WriteOnly );
-	    const QString t2 = text();
-	    ds << QString( t2[i] );
-	    QString channelName = "QPE/";
-	    if ( curInputMethod & 8 )
-		channelName += "PinYinKeyBD";
-	    else
-		channelName += "handwrite";
-	    QCopChannel::send( channelName.ascii(), "charFeedback(QString)", arr );
-	}
-    }
-}
-
 
 /*!  This private slot handles drag-scrolling. */
 
@@ -2247,14 +2217,10 @@ void QLineEdit::dragScrollSlot()
 bool QLineEdit::validateAndSet( const QString &newText, int newPos,
 				int newMarkAnchor, int newMarkDrag )
 {
-    // np1501 vendor: over-length input is rejected outright (return FALSE) rather
-    // than truncated. The vendor tests maxLength() < newText.length() before
-    // forceIMEnd (0x32f210: lw newText.d->len @+12; jalr maxLength; sltu; beqz ->
-    // continue, else return FALSE). The truncate() below is then redundant — the
-    // vendor keeps both (maxLength called twice); this reconstruction had dropped
-    // the guard. Only insert()/paste and the IME path can pass over-length text;
-    // the delete/truncate callers (Key_K, del) always pass shorter text.
-    if (maxLength() < newText.length()) return FALSE;
+    // np1501 vendor: over-length input is rejected, not truncated (the
+    // truncate() below stays as in the vendor's code)
+    if ( newText.length() > (uint)maxLength() )
+	return FALSE;
 #ifndef QT_NO_QWS_IM
     forceIMEnd();
 #endif
@@ -2502,35 +2468,6 @@ bool QLineEdit::edited() const
     return ed;
 }
 
-// vendor np1500: input-method (IME) integration
-unsigned short QLineEdit::getCurrentInputMethod()
-{
-    return curInputMethod;
-}
-
-void QLineEdit::setInputMethodEnable( bool b )
-{
-    inputMethodEnable = b;
-}
-
-void QLineEdit::setDefInputMethods( unsigned short ims, unsigned short im )
-{
-    printf( "---lineedit: def IMS=0x%4x, def IM=0x%4x \n", ims, im );
-    short m;
-    if ( ims == 0 )
-	m = 0x3fff;
-    else
-	m = ims & 0x3fff;
-    defInputMethods = m;
-    if ( im != 0 && (im & 0x3fff) != 0 ) {
-	curInputMethod = im;
-	return;
-    }
-    int i = 0;
-    while ( i != 16 && !((m >> i) & 1) )
-	i++;
-    curInputMethod = (1 << i) & m;
-}
 
 /*!
   Moves the cursor one word to the right.  If \a mark is TRUE, the text
@@ -2561,6 +2498,20 @@ void QLineEdit::cursorWordBackward( bool mark )
     while ( i > 0 && !tbuf[i-1].isSpace() )
 	--i;
     cursorLeft( mark, cursorPos - i );
+}
+
+void QLineEdit::qcopReceive( const QCString &msg, const QByteArray &data )
+{
+    if ( !hasFocus() )
+	return;
+    // vendor: inline qstrcmp( literal, msg.data() ) (NULL data -> 0 - literal)
+    if ( qstrcmp( "setCurInputMethod(unsigned short)", msg.data() ) == 0 ) {
+	QDataStream ds( data, IO_ReadOnly ); // np1501 vendor: no arr temp (by-value copy from data)
+	ds >> curInputMethod;
+	bChooseIME = FALSE;
+    } else if ( qstrcmp( "chooseIME()", msg.data() ) == 0 ) {
+	bChooseIME = TRUE;
+    }
 }
 
 
@@ -2665,6 +2616,17 @@ void QLineEdit::blinkOn()
     inBlinkOn = FALSE;
 }
 
+void QLineEdit::setInputMethodEnable( bool b )
+{
+    inputMethodEnable = b;
+}
+
+// vendor np1500: input-method (IME) integration
+unsigned short QLineEdit::getCurrentInputMethod()
+{
+    return curInputMethod;
+}
+
 
 void QLineEdit::makePixmap() const
 {
@@ -2678,6 +2640,45 @@ void QLineEdit::makePixmap() const
 	s.setHeight( 0 );
     d->pm = new QPixmap( s );
     d->pmDirty = TRUE;
+}
+
+// vendor np1500: IME char feedback — connected to signalCursorPosChange() in init()
+void QLineEdit::slotCursorPosChange()
+{
+    if ( !(curInputMethod & 0x18) )
+	return;
+    if ( text().isNull() || text().isEmpty() )
+	return;
+    int pos = cursorPosition();
+    int i = pos > 0 ? pos - 1 : 0;
+    QByteArray arr;
+    QDataStream ds( arr, IO_WriteOnly );
+    ds << QString( text()[i] );
+    QString channelName = "QPE/";
+    if ( curInputMethod & 8 )
+	channelName += "PinYinKeyBD";
+    else
+	channelName += "handwrite";
+    QCopChannel::send( channelName.ascii(), "charFeedback(QString)", arr );
+}
+
+void QLineEdit::setDefInputMethods( unsigned short ims, unsigned short im )
+{
+    printf( "---lineedit: def IMS=0x%4x, def IM=0x%4x \n", ims, im );
+    short m;
+    if ( ims == 0 )
+	m = 0x3fff;
+    else
+	m = ims & 0x3fff;
+    defInputMethods = m;
+    if ( im != 0 && (im & 0x3fff) != 0 ) {
+	curInputMethod = im;
+	return;
+    }
+    int i = 0;
+    while ( i != 16 && !((m >> i) & 1) )
+	i++;
+    curInputMethod = (1u << i) & m;
 }
 
 
@@ -2711,6 +2712,7 @@ void QLineEdit::redoInternal()
     d->undo = TRUE;
     d->needundo = TRUE;
 }
+
 #endif
 
 
@@ -2724,6 +2726,7 @@ bool QLineEdit::getSelection( int *start, int *end )
     *end = maxMark();
     return true;
 }
+
 
 void QLineEdit::setPasswordChar( QChar c )
 {

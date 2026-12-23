@@ -423,6 +423,14 @@ static const unsigned short __np1000_ghy_gbk_to_ucs[] =
 	0xf1ef, 0xf1f0, 0xf1f1, 0xf1f2, 0xf1f3,
 };
 
+// np1501 vendor: code point of a private glyph (0x8140..0x8d70), 0: none
+static inline uint np1000_GhyToUnicode( uint code )
+{
+    if ( code < 0x8140 || code > 0x8d70 )
+	return 0;
+    return __np1000_ghy_gbk_to_ucs[ ((code >> 8) - 0x81) * 191 + (code & 0xff) - 0x40 ];
+}
+
 
 /*! \reimp */
 QString QGbkCodec::toUnicode(const char* chars, int len) const
@@ -450,15 +458,12 @@ QString QGbkCodec::toUnicode(const char* chars, int len) const
 	    }
 	} else if ( ch == 0xff ) {
 	    // np1501 vendor: 3-byte np1000 ghy sequence
-	    if ( i < len - 2 ) {
-		uchar c2 = chars[i+1];
-		uchar c3 = chars[i+2];
-		i += 2;
+	    if ( i < len-2 ) {
+		uchar c2 = chars[++i];
+		uchar c3 = chars[++i];
 		if ( IsFirstByte(c2) && IsSecondByte(c3) ) {
-		    uint code = (c2 << 8) | c3;
-		    // np1501 vendor: range check folded into the QValidChar ternary
-		    result += QValidChar( (code - 0x8140 < 0xc31) ?
-			__np1000_ghy_gbk_to_ucs[(c2 - 0x81)*191 + (c3 - 0x40)] : 0 );
+		    uint u = np1000_GhyToUnicode((c2 << 8) | c3);
+		    result += QValidChar(u);
 		}
 	    } else {
 		result += QChar::replacement;

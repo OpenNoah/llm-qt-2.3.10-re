@@ -1187,7 +1187,6 @@ QPalette QApplication::palette(const QWidget* w)
 
   \sa QWidget::setPalette(), palette(), QStyle::polish()
 */
-
 void QApplication::setPalette( const QPalette &palette, bool informWidgets,
 			       const char* className )
 {
@@ -1254,7 +1253,8 @@ QFont QApplication::font( const QWidget *w )
 	}
     }
     if ( !app_font ) {
-	app_font = new QFont( "noah", 16 );	// vendor NP1501: device font "noah" 16 pt (was "Helvetica" 12)
+	// vendor NP1501: device font "noah" 16 pt, not "Helvetica" 12
+	app_font = new QFont( "noah", 16 );
 	CHECK_PTR( app_font );
     }
     return *app_font;

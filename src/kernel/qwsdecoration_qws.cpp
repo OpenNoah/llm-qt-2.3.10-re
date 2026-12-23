@@ -159,10 +159,10 @@ void QWSDecoration::minimize( QWidget * )
     //    qDebug("No minimize functionality provided");
 }
 
-// np1501 vendor: default button geometry = empty rect
+// np1501 vendor: default button geometry: 0 x 0 at (0,0)
 QRect QWSDecoration::buttonRect(const QWidget *, Region)
 {
-    return QRect();
+    return QRect( 0, 0, 0, 0 );
 }
 
 /*!

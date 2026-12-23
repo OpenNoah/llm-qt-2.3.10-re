@@ -748,17 +748,16 @@ void qwsRestoreKeyboardLeds()
 
 QWSPC101KeyboardHandler::QWSPC101KeyboardHandler(bool shiftInit)
 {
-    // np1501 vendor: store order = bytes 0x24-0x28 then ints 0x2c/0x34/0x38
     metaKey = shiftInit;
     shift = false;
     alt   = false;
     ctrl  = false;
-    caps = FALSE;
 #ifndef QT_QWS_USE_KEYCODES
     extended = 0;
 #endif
     prevuni = 0;
     prevkey = 0;
+    caps = FALSE;
 #if defined(QT_QWS_SL5XXX)
     meta = FALSE;
     fn = FALSE;
@@ -1466,33 +1465,28 @@ void QWSUsbKeyboardHandler::readKeyboardData()
     else
 #endif
     {
-	// np1501 vendor: packed {type,code} filter — skip EV_SW/1, MSC_SCAN,
-	// SYN_REPORT; code kept in a register local through the chain (vendor
-	// ori/andi on register, no struct writeback)
-	unsigned int typecode = *(unsigned int *)&event.type;
-	if ( typecode == 0x10011 || typecode == 0x40004 || typecode == 0 )
+	// np1501 vendor: ignored events, Enter scan code
+	if ( event.type == 0x11 && event.code == 1 ||
+	     event.type == 4 && event.code == 4 ||
+	     event.type == 0 && event.code == 0 )
 	    return;
-	unsigned short code = event.code;
-	if ( code == 0x1c ) {
-	    // vendor: KEY_ENTER remapped to 0x60, then falls to doKey tail
-	    code = 0x60;
-	} else if ( code == 103 ) {
+	int key=event.code;
+	if(key==28)
+	    key=0x60;
+	if(key==103) {
 	    processKeyEvent( 0, Qt::Key_Up, 0, event.value!=0, false );
-	    return;
-	} else if ( code == 106 ) {
+	} else if(key==106) {
 	    processKeyEvent( 0, Qt::Key_Right, 0, event.value!=0, false  );
-	    return;
-	} else if ( code == 108 ) {
+	} else if(key==108) {
 	    processKeyEvent( 0, Qt::Key_Down, 0, event.value!=0, false );
-	    return;
-	} else if ( code == 105 ) {
+	} else if(key==105) {
 	    processKeyEvent( 0, Qt::Key_Left, 0, event.value!=0, false );
-	    return;
+	} else {
+	    if(event.value==0) {
+		key=key | 0x80;
+	    }
+	    doKey(key);
 	}
-	// shared tail (vendor: ori a1,0x80 / andi a1,0xff / doKey)
-	if ( event.value == 0 )
-	    code |= 0x80;
-	doKey( code & 0xff );
     }
 }
 

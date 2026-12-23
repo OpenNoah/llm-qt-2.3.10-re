@@ -703,7 +703,11 @@ void QLinuxFbScreen::setupOffScreen()
     psize += 8;	    // for alignment
     psize &= ~0x7;  // align
 
-    long pos=(long)data;
+#if defined(__LP64__) || defined(_WIN64)
+    size_t pos=(size_t)data;
+#else
+    unsigned int pos=(unsigned int)data;
+#endif
     pos += psize;
     entryp = ((int *)pos);
     lowest = ((unsigned int *)pos)+1;

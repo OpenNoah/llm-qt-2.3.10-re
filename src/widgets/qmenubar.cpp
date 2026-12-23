@@ -285,7 +285,6 @@ void QMenuBar::updateItem( int id )
   QMenuData whenever it needs to be called.
 */
 
-#if 1
 void QMenuBar::menuContentsChanged()
 {
 #ifndef QT_NO_ACCEL
@@ -300,7 +299,6 @@ void QMenuBar::menuContentsChanged()
 	    ( (QMainWindow*)parent() )->triggerLayout();
 	    ( (QMainWindow*)parent() )->update();
 	}
-#endif
 #ifndef QT_NO_LAYOUT
 	if ( parentWidget() && parentWidget()->layout() )
 	    parentWidget()->layout()->activate();

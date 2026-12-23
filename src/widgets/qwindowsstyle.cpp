@@ -1243,16 +1243,16 @@ void QWindowsStyle::drawPopupMenuItem( QPainter* p, bool checkable, int maxpmw, 
     }
 
     if ( mi->iconSet() ) {		// draw iconset
-	// np1500 vendor: Small-size pixmaps with explicit mode; the
-	// act&&!dis branch also draws the shade panel (folded in)
-	// np1500 vendor: Small-size pixmaps, explicit mode, single init
-	QPixmap pixmap = ( act && enabled )
-	    ? mi->iconSet()->pixmap( QIconSet::Small, QIconSet::Active )
-	    : mi->iconSet()->pixmap( QIconSet::Small, QIconSet::Mode( dis ) );
+	QIconSet::Mode mode = dis ? QIconSet::Disabled : QIconSet::Normal;
+	if (act && !dis )
+	    mode = QIconSet::Active;
+	QPixmap pixmap = mi->iconSet()->pixmap( QIconSet::Small, mode );
 	int pixw = pixmap.width();
 	int pixh = pixmap.height();
-	if ( act && enabled && !mi->isChecked() )
-	    qDrawShadePanel( p, x, y, checkcol, h, g, FALSE,  1, &g.brush( QColorGroup::Button ) );
+	if ( act && !dis ) {
+	    if ( !mi->isChecked() )
+		qDrawShadePanel( p, x, y, checkcol, h, g, FALSE,  1, &g.brush( QColorGroup::Button ) );
+	}
 	QRect cr( x, y, checkcol, h );
 	QRect pmr( 0, 0, pixw, pixh );
 	pmr.moveCenter( cr.center() );

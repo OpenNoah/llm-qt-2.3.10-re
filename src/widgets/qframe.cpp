@@ -646,8 +646,7 @@ void QFrame::drawFrame( QPainter *p )
 	    qDrawPlainRect( p, r, g.foreground(), lwidth );
 	else {
 	    // np1501 vendor: custom concentric-rect panel (replaces style().drawPanel)
-	    QColor col( 190, 197, 202 );
-	    p->setPen( col );
+	    p->setPen( QColor( 190, 197, 202 ) );
 	    for ( int i = 0; i < lwidth; i++ )
 		p->drawRect( r.x()+i, r.y()+i, r.right()-i-(r.x()+i)+1, r.bottom()-i-(r.y()+i)+1 );
 	}

@@ -36,6 +36,7 @@
 #include "qwscommand_qws.h"
 #include "qwsutils_qws.h"
 #include "qwsmouse_qws.h"
+#include "qpen.h"	// not used here; matches gcc's declaration numbering
 
 #include <qapplication.h>
 #include <qpointarray.h>
@@ -972,7 +973,7 @@ QWSMouseHandlerPrivate::~QWSMouseHandlerPrivate()
  */
 
 QCalibratedMouseHandler::QCalibratedMouseHandler()
-    : samples(5), currSample(0), numSamples(0), xoff(0), yoff(0)
+    : samples(5), currSample(0), numSamples(0)
 {
     clearCalibration();
     readCalibration();
@@ -989,9 +990,7 @@ void QCalibratedMouseHandler::getCalibration( QWSPointerCalibrationData *cd )
     cd->devPoints[ QWSPointerCalibrationData::BottomRight ] =
 	QPoint( tlx - (s * (screen_tl.x() - screen_br.x() ) / a),
 		tly - (s * (screen_tl.y() - screen_br.y() ) / e) );
-    // np1501 vendor: carry the transform divisor corrections
-    xoff = cd->xoff;
-    yoff = cd->yoff;
+    offset = cd->offset;		// np1501 vendor
 }
 
 void QCalibratedMouseHandler::clearCalibration()
@@ -1007,16 +1006,16 @@ void QCalibratedMouseHandler::clearCalibration()
 
 void QCalibratedMouseHandler::writeCalibration()
 {
-    // np1501 vendor: persistent calibration on ProgFS + xoff/yoff fields
+    // np1501 vendor: persistent calibration on ProgFS + offset fields
     QString calFile = "/mnt/ProgFS/QtPalmtop/Settings/pointercal";
 #ifndef QT_NO_TEXTSTREAM
     QFile file( calFile );
     if ( file.open( IO_WriteOnly ) ) {
 	QTextStream t( &file );
-	t << a << " " << b << " " << c << " "
-	  << d << " " << e << " " << f << " "
-	  << s << " " << xoff << " " << yoff;
-	qDebug( "---- write top-left x=%d, y=%d\n", xoff, yoff );
+	t << a << " " << b << " " << c << " ";
+	t << d << " " << e << " " << f << " "
+	  << s << " " << offset.x() << " " << offset.y();
+	qDebug( "---- write top-left x=%d, y=%d\n", offset.x(), offset.y() );
     } else
 #endif
     {
@@ -1026,20 +1025,16 @@ void QCalibratedMouseHandler::writeCalibration()
 
 void QCalibratedMouseHandler::readCalibration()
 {
-    // np1501 vendor: persistent calibration on ProgFS + xoff/yoff fields
+    // np1501 vendor: persistent calibration on ProgFS + offset fields
     QString calFile = "/mnt/ProgFS/QtPalmtop/Settings/pointercal";
 #ifndef QT_NO_TEXTSTREAM
     QFile file( calFile );
     if ( file.open( IO_ReadOnly ) ) {
 	QTextStream t( &file );
-	t >> a >> b >> c >> d >> e >> f >> s;
-	// np1501 vendor: extended fields via zeroed stack temporaries
-	// (vendor codegen: 160B frame, &tmp passed to operator>>, then
-	// copied to this+0x50/0x54)
-	int xoffv = 0, yoffv = 0;
-	t >> xoffv >> yoffv;
-	xoff = xoffv;
-	yoff = yoffv;
+	int x = 0, y = 0;
+	t >> a >> b >> c >> d >> e >> f >> s >> x >> y;
+	offset.setX( x );
+	offset.setY( y );
     } else
 #endif
     {
@@ -1071,10 +1066,8 @@ QPoint QCalibratedMouseHandler::transform( const QPoint &p )
 {
     QPoint tp;
 
-    // np1501 vendor: operand order per vendor disasm + divisor corrections
-    // (xoff/yoff from pointercal fields 8-9; 0 => vanilla /s behavior)
-    tp.setX( (p.x() * a + p.y() * b + c) / s - xoff );
-    tp.setY( (p.x() * d + p.y() * e + f) / s - yoff );
+    tp.setX( (a * p.x() + b * p.y() + c) / s - offset.x() );	// np1501 vendor: offset
+    tp.setY( (d * p.x() + e * p.y() + f) / s - offset.y() );
     qDebug( "----mouse transform point: x=%d, y=%d\n", tp.x(), tp.y() );
 
     return tp;
@@ -1255,6 +1248,165 @@ void QVrTPanelHandlerPrivate::readMouseData()
 }
 
 
+/* np1501 vendor: NP1000T touch panel handler — /dev/jz_ts (jz_ts driver),
+   10-byte ts_event records {status,x,y,pressure,pad}. Moving-average +
+   debounce algorithm adapted from the QTPanel(IPAQ) code below; constants
+   per vendor disasm (readMouseData @0x20dd64, ctor @0x20f55c, dtor
+   @0x2226dc, 12 symbols incl. moc). Factory routes TPanel here
+   unconditionally (no QWS_CUSTOMTOUCHPANEL/TSLIB/YOPY/IPAQ/CASSIOPEIA). */
+
+typedef struct {
+    ushort status;
+    ushort x;
+    ushort y;
+    ushort pressure;
+    ushort pad;
+} JZ_TS_EVENT;
+
+class QNP1000TPanelHandlerPrivate : public QCalibratedMouseHandler {
+    Q_OBJECT
+public:
+    QNP1000TPanelHandlerPrivate(MouseProtocol, QString dev);
+    ~QNP1000TPanelHandlerPrivate();
+
+private:
+    static const int mouseBufSize = 2048;
+    int mouseFD;
+    QPoint oldmouse;
+    QPoint oldTotalMousePos;
+    bool waspressed;
+    QPointArray samples;
+    unsigned int currSample;
+    unsigned int lastSample;
+    unsigned int numSamples;
+    int skipCount;
+    int mouseIdx;
+    uchar mouseBuf[mouseBufSize];
+
+private slots:
+    void readMouseData();
+};
+
+QNP1000TPanelHandlerPrivate::QNP1000TPanelHandlerPrivate( MouseProtocol, QString dev )
+    : oldmouse(0,0), oldTotalMousePos(0,0),
+      samples(QT_QWS_TP_SAMPLE_SIZE), currSample(0), lastSample(0),
+      numSamples(0), skipCount(0)
+{
+    Q_UNUSED(dev);
+    if ((mouseFD = open( "/dev/jz_ts", O_RDONLY | O_NDELAY)) < 0) {
+	qWarning( "Cannot open /dev/jz_ts (%s)", strerror(errno));
+	return;
+    }
+
+    QSocketNotifier *mouseNotifier;
+    mouseNotifier = new QSocketNotifier( mouseFD, QSocketNotifier::Read,
+					 this );
+    connect(mouseNotifier, SIGNAL(activated(int)),this, SLOT(readMouseData()));
+    waspressed=FALSE;
+    mouseIdx = 0;
+}
+
+QNP1000TPanelHandlerPrivate::~QNP1000TPanelHandlerPrivate()
+{
+    if (mouseFD >= 0)
+	close(mouseFD);
+}
+
+void QNP1000TPanelHandlerPrivate::readMouseData()
+{
+    if(!qt_screen)
+	return;
+
+    int n;
+    do {
+	n = read(mouseFD, mouseBuf+mouseIdx, mouseBufSize-mouseIdx );
+	if ( n > 0 )
+	    mouseIdx += n;
+    } while ( n > 0 && mouseIdx < mouseBufSize );
+
+    JZ_TS_EVENT *data;
+    int idx = 0;
+
+    // perhaps we shouldn't be reading EVERY SAMPLE.
+    while ( mouseIdx-idx >= (int)sizeof( JZ_TS_EVENT ) ) {
+	uchar *mb = mouseBuf+idx;
+	data = (JZ_TS_EVENT *) mb;
+	if(data->pressure >= QT_QWS_TP_PRESSURE_THRESHOLD) {
+	    samples[currSample] = QPoint( data->x, data->y );
+
+	    numSamples++;
+	    if ( numSamples >= QT_QWS_TP_MINIMUM_SAMPLES ) {
+		int sampleCount = QMIN(numSamples + 1,samples.count());
+
+		// average the rest
+		mousePos = QPoint( 0, 0 );
+		QPoint totalMousePos = oldTotalMousePos;
+		totalMousePos += samples[currSample];
+		if(numSamples >= samples.count())
+		    totalMousePos -= samples[lastSample];
+
+		mousePos = totalMousePos / (sampleCount - 1);
+
+		mousePos = transform( mousePos );
+		if(!waspressed)
+		    oldmouse = mousePos;
+		QPoint dp = mousePos - oldmouse;
+		int dxSqr = dp.x() * dp.x();
+		int dySqr = dp.y() * dp.y();
+		if ( dxSqr + dySqr < (QT_QWS_TP_MOVE_LIMIT * QT_QWS_TP_MOVE_LIMIT) ) {
+		    if ( waspressed ) {
+			if ( (dxSqr + dySqr > (QT_QWS_TP_JITTER_LIMIT * QT_QWS_TP_JITTER_LIMIT) ) || skipCount > 2) {
+			    emit mouseChanged(mousePos,Qt::LeftButton);
+			    oldmouse = mousePos;
+			    skipCount = 0;
+			} else {
+			    skipCount++;
+			}
+		    } else {
+			emit mouseChanged(mousePos,Qt::LeftButton);
+			oldmouse=mousePos;
+			waspressed=true;
+		    }
+
+		    // save recuring information
+		    currSample++;
+		    if (numSamples >= samples.count())
+			lastSample++;
+		    oldTotalMousePos = totalMousePos;
+		} else {
+		    numSamples--; // don't use this sample, it was bad.
+		}
+	    } else {
+		// build up the average
+		oldTotalMousePos += samples[currSample];
+		currSample++;
+	    }
+	    if ( currSample >= samples.count() )
+		currSample = 0;
+	    if ( lastSample >= samples.count() )
+		lastSample = 0;
+	} else {
+	    currSample = 0;
+	    lastSample = 0;
+	    numSamples = 0;
+	    skipCount = 0;
+	    oldTotalMousePos = QPoint(0,0);
+	    if ( waspressed ) {
+		emit mouseChanged(oldmouse,0);
+		oldmouse = QPoint( -100, -100 );
+		waspressed=false;
+	    }
+	}
+	idx += sizeof( JZ_TS_EVENT );
+    }
+
+    int surplus = mouseIdx - idx;
+    for ( int i = 0; i < surplus; i++ )
+	mouseBuf[i] = mouseBuf[idx+i];
+    mouseIdx = surplus;
+}
+
+
 class QTPanelHandlerPrivate : public QCalibratedMouseHandler
 {
      Q_OBJECT
@@ -1430,168 +1582,6 @@ void QTPanelHandlerPrivate::readMouseData()
 #endif
 }
 
-/* np1501 vendor: NP1000T touch panel handler — /dev/jz_ts (jz_ts driver),
-   10-byte ts_event records {status,x,y,pressure,pad}. Moving-average +
-   debounce algorithm adapted from the QTPanel(IPAQ) code above; constants
-   per vendor disasm (readMouseData @0x20dd64, ctor @0x20f55c, dtor
-   @0x2226dc, 12 symbols incl. moc). Factory routes TPanel here
-   unconditionally (no QWS_CUSTOMTOUCHPANEL/TSLIB/YOPY/IPAQ/CASSIOPEIA). */
-
-typedef struct {
-    ushort status;
-    ushort x;
-    ushort y;
-    ushort pressure;
-    ushort pad;
-} JZ_TS_EVENT;
-
-class QNP1000TPanelHandlerPrivate : public QCalibratedMouseHandler {
-    Q_OBJECT
-public:
-    QNP1000TPanelHandlerPrivate(MouseProtocol, QString dev);
-    ~QNP1000TPanelHandlerPrivate();
-
-private:
-    static const int mouseBufSize = 2048;
-    int mouseFD;
-    QPoint oldmouse;
-    QPoint oldTotalMousePos;
-    bool waspressed;
-    QPointArray samples;
-    unsigned int currSample;
-    unsigned int lastSample;
-    unsigned int numSamples;
-    int skipCount;
-    int mouseIdx;
-    uchar mouseBuf[mouseBufSize];
-
-private slots:
-    void readMouseData();
-};
-
-QNP1000TPanelHandlerPrivate::QNP1000TPanelHandlerPrivate( MouseProtocol, QString dev )
-    : oldmouse(0,0), oldTotalMousePos(0,0),
-      samples(QT_QWS_TP_SAMPLE_SIZE), currSample(0), lastSample(0),
-      numSamples(0), skipCount(0)
-{
-    Q_UNUSED(dev);
-    if ((mouseFD = open( "/dev/jz_ts", O_RDONLY | O_NDELAY)) < 0) {
-	qWarning( "Cannot open /dev/jz_ts (%s)", strerror(errno));
-	return;
-    }
-
-    QSocketNotifier *mouseNotifier;
-    mouseNotifier = new QSocketNotifier( mouseFD, QSocketNotifier::Read,
-					 this );
-    connect(mouseNotifier, SIGNAL(activated(int)),this, SLOT(readMouseData()));
-    mouseIdx = 0;
-    waspressed = FALSE;
-}
-
-QNP1000TPanelHandlerPrivate::~QNP1000TPanelHandlerPrivate()
-{
-    if (mouseFD >= 0)
-	close(mouseFD);
-}
-
-void QNP1000TPanelHandlerPrivate::readMouseData()
-{
-    if(!qt_screen)
-	return;
-
-    int n;
-    do {
-	n = read(mouseFD, mouseBuf+mouseIdx, mouseBufSize-mouseIdx );
-	// np1501 vendor loop shape: break on n<1 (lets gcc prove the
-	// processing-loop entry check redundant on the normal-exit edge)
-	if ( n < 1 )
-	    break;
-	mouseIdx += n;
-    } while ( mouseIdx < mouseBufSize );
-
-    JZ_TS_EVENT *ev = (JZ_TS_EVENT *)mouseBuf;
-    int idx = 0;
-
-    while ( mouseIdx-idx >= (int)sizeof( JZ_TS_EVENT ) ) {
-	// np1501 vendor: pressure==0 => pen up (kernel ts_event field +6)
-	if ( ev->pressure != 0 ) {
-	    samples[currSample] = QPoint( ev->x, ev->y );
-
-	    numSamples++;
-	    if ( numSamples >= QT_QWS_TP_MINIMUM_SAMPLES ) {
-		int sampleCount = QMIN(numSamples + 1,samples.count());
-
-		// average the rest
-		mousePos = QPoint( 0, 0 );
-		QPoint totalMousePos = oldTotalMousePos;
-		totalMousePos += samples[currSample];
-		if(numSamples >= samples.count())
-		    totalMousePos -= samples[lastSample];
-
-		mousePos = totalMousePos / (sampleCount - 1);
-
-		// np1501 vendor: transform always applied (no RAW gate)
-		mousePos = transform( mousePos );
-		if(!waspressed)
-		    oldmouse = mousePos;
-		QPoint dp = mousePos - oldmouse;
-		int dxSqr = dp.x() * dp.x();
-		int dySqr = dp.y() * dp.y();
-		if ( dxSqr + dySqr < (QT_QWS_TP_MOVE_LIMIT * QT_QWS_TP_MOVE_LIMIT) ) {
-		    if ( waspressed ) {
-			// np1501 vendor polarity: skip when movement tiny
-			// (distSq < 5 == JITTER_LIMIT^2+1) and skipCount < 3
-			if ( (dxSqr + dySqr < 5) && (skipCount < 3) ) {
-			    skipCount++;
-			} else {
-			    emit mouseChanged(mousePos,Qt::LeftButton);
-			    oldmouse = mousePos;
-			    skipCount = 0;
-			}
-		    } else {
-			emit mouseChanged(mousePos,Qt::LeftButton);
-			oldmouse = mousePos;
-			waspressed=true;
-		    }
-
-		    // save recuring information
-		    currSample++;
-		    if (numSamples >= samples.count())
-			lastSample++;
-		    oldTotalMousePos = totalMousePos;
-		} else {
-		    numSamples--; // don't use this sample, it was bad.
-		}
-	    } else {
-		// build up the average
-		oldTotalMousePos += samples[currSample];
-		currSample++;
-	    }
-	    if ( currSample >= samples.count() )
-		currSample = 0;
-	    if ( lastSample >= samples.count() )
-		lastSample = 0;
-	} else {
-	    currSample = 0;
-	    lastSample = 0;
-	    numSamples = 0;
-	    skipCount = 0;
-	    oldTotalMousePos = QPoint(0,0);
-	    if ( waspressed ) {
-		emit mouseChanged(oldmouse,0);
-		oldmouse = QPoint( -100, -100 );
-		waspressed=false;
-	    }
-	}
-	idx += sizeof( JZ_TS_EVENT );
-	ev = (JZ_TS_EVENT *)((char *)ev + sizeof( JZ_TS_EVENT ));
-    }
-
-    int surplus = mouseIdx - idx;
-    for ( int i = 0; i < surplus; i++ )
-	mouseBuf[i] = mouseBuf[idx+i];
-    mouseIdx = surplus;
-}
 
 
 // YOPY touch panel support based on changes contributed by Ron Victorelli

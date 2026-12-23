@@ -36,6 +36,7 @@
 **********************************************************************/
 
 #include "qiconview.h"
+#include "qurlinfo.h"	// not used here; matches gcc's declaration numbering
 
 #ifndef QT_NO_ICONVIEW
 
@@ -442,6 +443,7 @@ QIconDragItem::QIconDragItem()
 {
     memcpy( ba.data(), "no data", strlen( "no data" ) );
 }
+
 
 /*!
   Destructor.
@@ -1238,18 +1240,6 @@ void QIconViewItem::setSelectable( bool enable )
     selectable = (uint)enable;
 }
 
-/*!
-  \internal
-  np1501 vendor: set the NM scale factor. Valid range 1..16;
-  out-of-range values are replaced by 11.
-*/
-void QIconViewItem::setNMScale( unsigned int s )
-{
-    if ( s - 1 < 16 )
-	nmScale = s;
-    else
-	nmScale = 11;
-}
 
 /*!
   Returns TRUE if the item is selected, or else FALSE.
@@ -1489,6 +1479,19 @@ void QIconViewItem::rename()
     view->viewport()->setFocusProxy( renameBox );
     renameBox->setFocus();
     box->show();
+}
+
+/*!
+  \internal
+  np1501 vendor: set the NM scale factor. Valid range 1..16;
+  out-of-range values are replaced by 11.
+*/
+void QIconViewItem::setNMScale( unsigned int s )
+{
+    if ( s < 1 || s > 16 )
+	nmScale = 11;
+    else
+	nmScale = s;
 }
 #endif
 

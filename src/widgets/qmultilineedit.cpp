@@ -36,6 +36,8 @@
 **********************************************************************/
 
 #include "qmultilineedit.h"
+#include "qvbuttongroup.h"	// not used here; matches gcc's declaration numbering
+#include "qcommonstyle.h"	// not used here; matches gcc's declaration numbering
 #ifndef QT_NO_MULTILINEEDIT
 #include "qlineedit.h"   // vendor np1500: QLineEdit::CursorLastTopY/BotY
 #include "qpainter.h"
@@ -536,8 +538,8 @@ QMultiLineEdit::QMultiLineEdit( QWidget *parent , const char *name )
 	setSizePolicy( QSizePolicy( QSizePolicy::Expanding, QSizePolicy::Expanding ) );
     }
     // vendor np1500: input-method (IME) defaults + self-connection
-    inputMethodEnable = TRUE;
     defInputMethods = 0x3fff;
+    inputMethodEnable = TRUE;
     curInputMethod = 0;
     lastCursorX = 0;
     lastCursorY = 0;
@@ -705,6 +707,29 @@ static QPixmap *getCacheBuffer( QSize sz )
     return buffer;
 }
 
+// np1500 vendor: reports the cursor's top and bottom (global Y) to the input
+// method daemon when they changed.
+//
+// The last values are shared with QLineEdit: there is one focus widget, and
+// a move from one kind of editor to the other at the same height sends no
+// message.
+//
+// Same code as in qlineedit.cpp.
+//
+static inline void reportCursorPos( int top, int bottom )
+{
+    if ( top != QLineEdit::CursorLastTopY || bottom != QLineEdit::CursorLastBotY ) {
+	QLineEdit::CursorLastTopY = top;
+	QLineEdit::CursorLastBotY = bottom;
+	QByteArray arr;
+	QDataStream ds( arr, IO_WriteOnly );
+	ds << QLineEdit::CursorLastTopY << QLineEdit::CursorLastBotY;
+	QCopChannel::send( "QPE/IME", "cursorPosChanged(int,int)", arr );
+	qDebug( "##########cursor top Y:%d, cursor bot Y:%d#########\n",
+		QLineEdit::CursorLastTopY, QLineEdit::CursorLastBotY );
+    }
+}
+
 /*!
   Implements the basic drawing logic.
 */
@@ -848,24 +873,13 @@ void QMultiLineEdit::paintCell( QPainter *painter, int row, int )
 	    if ( !( composeMode() && markX1 != markX2) )
 #endif
 	    {
-		// vendor np1500: report cursor position changes (global Y)
-		// to the IME daemon; dedup via QLineEdit::CursorLast* statics
+		// vendor np1500
 		QPoint cp = cursorPoint();
 		cp.ry() -= yOffs;
 		QPoint gcp = mapToGlobal( cp );
 		int topY = gcp.y();
 		int botY = topY + fm.height();
-		if ( topY != QLineEdit::CursorLastTopY
-		     || botY != QLineEdit::CursorLastBotY ) {
-		    QLineEdit::CursorLastTopY = topY;
-		    QLineEdit::CursorLastBotY = botY;
-		    QByteArray arr;
-		    QDataStream ds( arr, IO_WriteOnly );
-		    ds << QLineEdit::CursorLastTopY << QLineEdit::CursorLastBotY;
-		    QCopChannel::send( "QPE/IME", "cursorPosChanged(int,int)", arr );
-		    qDebug( "##########cursor top Y:%d, cursor bot Y:%d#########\n",
-			    QLineEdit::CursorLastTopY, QLineEdit::CursorLastBotY );
-		}
+		reportCursorPos( topY, botY );
 		p.drawLine( cXPos, cYPos,
 			    cXPos, cYPos + fm.height() - 2);
 	    }
@@ -926,9 +940,28 @@ int QMultiLineEdit::textWidth( int line )
     return r?r->w:0;
 }
 
-static QCopChannel *channel = 0;   // vendor np1500: QCop channel to the widget
+/*
+  np1500 vendor: input method integration.
 
-// vendor np1500: IME control messages from the QPE/IME daemon
+  The input method daemon listens on the channel "QPE/IME".  An editor tells
+  it about focus, about the input methods it accepts (a bit mask) and about
+  the one in use; the daemon answers on "QPE/QMultiLineEdit" with
+
+    setCurInputMethod(unsigned short)	the user switched the input method
+    chooseIME()				the user opened the list of methods
+
+  All editors of a process share one channel object; the one that has the
+  focus reacts.
+
+  signalCursorPosChange() is emitted by the blink timer when the cursor has
+  moved since the last tick.  slotCursorPosChange() then sends the character
+  at the cursor to the PinYin keyboard or to the handwriting window.
+*/
+
+
+
+static QCopChannel *channel = 0;
+
 void QMultiLineEdit::qcopReceive( const QCString &msg, const QByteArray &data )
 {
     if ( !hasFocus() )
@@ -955,7 +988,9 @@ void QMultiLineEdit::focusInEvent( QFocusEvent * )
     cursorOn = TRUE;
     updateCell( cursorY, 0, FALSE );
     // vendor np1500: announce IME state to the QPE/IME daemon
-    if ( !readOnly && inputMethodEnable ) {
+    if ( readOnly || !inputMethodEnable ) {
+	QCopChannel::send( "QPE/IME", "hideInputMethod()" );
+    } else {
 	if ( !channel )
 	    channel = new QCopChannel( "QPE/QMultiLineEdit" );
 	QObject::connect( channel, SIGNAL( received(const QCString&,const QByteArray&) ),
@@ -968,8 +1003,6 @@ void QMultiLineEdit::focusInEvent( QFocusEvent * )
 	QDataStream ds2( arr2, IO_WriteOnly );
 	ds2 << curInputMethod;
 	QCopChannel::send( "QPE/IME", "showInputMethodFocusIn(unsigned short)", arr2 );
-    } else {
-	QCopChannel::send( "QPE/IME", "hideInputMethod()" );
     }
 }
 
@@ -2244,6 +2277,7 @@ void QMultiLineEdit::delAux()
     curXPos  = 0;
     makeVisible();
 }
+
 
 /*!
   Moves the text cursor to the left end of the line. If \a mark is
@@ -4541,7 +4575,7 @@ void QMultiLineEdit::blinkTimerTimeout()
 
     inBlinkTimer = FALSE;
     // vendor np1500: tell the IME the cursor moved (dedup)
-    if ( cursorX != lastCursorX || cursorY != lastCursorY ) {
+    if ( lastCursorX != cursorX || lastCursorY != cursorY ) {
 	lastCursorX = cursorX;
 	lastCursorY = cursorY;
 	emit signalCursorPosChange( cursorX, cursorY );
@@ -4551,22 +4585,21 @@ void QMultiLineEdit::blinkTimerTimeout()
 // vendor np1500: IME char feedback — connected to signalCursorPosChange in ctor
 void QMultiLineEdit::slotCursorPosChange( int x, int y )
 {
-    if ( curInputMethod & 0x18 ) {
-	QString t = text();
-	if ( !t.isNull() && !text().isEmpty() ) {
-	    // vendor quirk: no null guard before row->s[x] (at() returns 0 if out of range)
-	    QMultiLineEditRow *row = contents->at( y );
-	    QByteArray arr;
-	    QDataStream ds( arr, IO_WriteOnly );
-	    ds << QString( row->s[x] );
-	    QString channelName = "QPE/";
-	    if ( curInputMethod & 8 )
-		channelName += "PinYinKeyBD";
-	    else
-		channelName += "handwrite";
-	    QCopChannel::send( channelName.ascii(), "charFeedback(QString)", arr );
-	}
-    }
+    if ( !(curInputMethod & 0x18) )
+	return;
+    if ( text().isNull() || text().isEmpty() )
+	return;
+    // vendor quirk: no null check before row->s[x]
+    QMultiLineEditRow *row = contents->at( y );
+    QByteArray arr;
+    QDataStream ds( arr, IO_WriteOnly );
+    ds << QString( row->s[x] );
+    QString channelName = "QPE/";
+    if ( curInputMethod & 8 )
+	channelName += "PinYinKeyBD";
+    else
+	channelName += "handwrite";
+    QCopChannel::send( channelName.ascii(), "charFeedback(QString)", arr );
 }
 
 // vendor np1500: input-method (IME) integration
@@ -4591,7 +4624,7 @@ void QMultiLineEdit::setDefInputMethods( unsigned short ims, unsigned short im )
     int i = 0;
     while ( i != 16 && !((m >> i) & 1) )
 	i++;
-    curInputMethod = (1 << i) & m;
+    curInputMethod = (1u << i) & m;
 }
 
 void QMultiLineEdit::scrollTimerTimeout()
@@ -4913,11 +4946,9 @@ void QMultiLineEdit::recalcIM()
 	    }
 	    break;
 	}
-
-	int rlen = (int)r->s.length();   // vendor np1500: cached (codegen match)
-
-	if ( nStart > rlen ) {
-	    nStart -= rlen;
+	
+	if ( nStart > (int)r->s.length() ) {
+	    nStart -= r->s.length();
 	} else if ( nStart >= 0 ) {
 	    d->preeditStartY = row;
 	    d->preeditStartX = nStart;
@@ -4925,9 +4956,9 @@ void QMultiLineEdit::recalcIM()
 	    nStart = -1;
 	}
 
-	if ( nCur > rlen || 
-	     nCur == rlen && nCur < nPre) { //eol is start of next
-	    nCur -= rlen;
+	if ( nCur > (int)r->s.length() || 
+	     nCur == (int)r->s.length() && nCur < nPre) { //eol is start of next
+	    nCur -= r->s.length();
 	} else if ( nCur >= 0 ) {
 	    cursorY = row;
 	    cursorX = nCur;
@@ -4937,16 +4968,16 @@ void QMultiLineEdit::recalcIM()
 	    nCur = -1;
 	}
 
-	if ( nSel > rlen ) {
-	    nSel -= rlen;
+	if ( nSel > (int)r->s.length() ) {
+	    nSel -= r->s.length();
 	} else if ( nSel >= 0 ) {
 	    markDragY = row;
 	    markDragX = nSel;
 	    nSel = -1;
 	}
 
-	if ( nPre > rlen ) {
-	    nPre -= rlen;
+	if ( nPre > (int)r->s.length() ) {
+	    nPre -= r->s.length();
 	} else {
 	    d->preeditEndY = row;
 	    d->preeditEndX = nPre;

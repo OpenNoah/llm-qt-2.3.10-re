@@ -820,7 +820,8 @@ void QWSDisplayData::fillQueue()
 			    queue.removeRef(qe);
 		    }
 		}
-		queue.append(e); // np1501 vendor: prepend -> append
+		// np1501 vendor: append, not prepend
+		queue.append(e);
 		focusWin = 0;
 	    } else {
 		queue.append(e);
@@ -1599,7 +1600,7 @@ static void init_display()
     qApp->setName( appName );
 
     QFont f;
-    f = QFont( "helvetica", 10 );
+    f = QFont( "noah", 16 );	// vendor: not helvetica 10
     QApplication::setFont( f );
 
     qt_set_qws_resources();

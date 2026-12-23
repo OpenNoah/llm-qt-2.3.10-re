@@ -436,14 +436,10 @@ void QTabBar::paintLabel( QPainter* p, const QRect& br,
     QRect r = br;
     if ( t->iconset) {
 	// the tab has an iconset, draw it in the right mode
-	// np1500 vendor: single pixmap() call, Small size + explicit mode
-	QIconSet::Mode mode = QIconSet::Disabled;
-	if ( t->enabled && isEnabled() ) {
-	    if ( has_focus )
-		mode = QIconSet::Active;
-	    else
-		mode = QIconSet::Normal;
-	}
+	QIconSet::Mode mode = (t->enabled && isEnabled())
+	    ? QIconSet::Normal : QIconSet::Disabled;
+	if ( mode == QIconSet::Normal && has_focus )
+	    mode = QIconSet::Active;
 	QPixmap pixmap = t->iconset->pixmap( QIconSet::Small, mode );
 	int pixw = pixmap.width();
 	int pixh = pixmap.height();

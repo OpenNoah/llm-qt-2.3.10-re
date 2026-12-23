@@ -164,31 +164,30 @@ QString QDir::rootDirPath()
     return d;
 }
 
-// np1501 vendor: "<a>/<b>" into a freshly allocated buffer
+/*
+  np1501 vendor: file type tests by the names the file system uses.
+
+  QFileInfo needs a name that QFile::encodeName() turns back into the bytes
+  readdir() returned.  That fails for names that are not valid in the current
+  codec (GBK names on a card, for example); such entries then are neither
+  files nor directories and vanish from the list.  readDirEntries() therefore
+  also asks lstat() with the original name.
+
+  A path that can not be examined is reported on stdout and is neither.
+*/
+
+// Returns "<a>/<b>" in a buffer allocated with new[]; the callers release it
+// with plain delete (as the vendor does).
+
 char *nm_str_bin( const char *a, const char *b )
 {
-    char *p = new char[ strlen( a ) + strlen( b ) + 2 ];
+    int len = strlen( a ) + strlen( b );
+    char *p = new char[ len + 2 ];
     sprintf( p, "%s/%s", a, b );
     return p;
 }
 
-static bool isDirByOrgName( const char *a, const char *b )
-{
-    char *p = nm_str_bin( a, b );
-    struct stat st;
-    if ( lstat( p, &st ) < 0 ) {
-	printf( "lstat   error   for\t %s\r\n", p );
-	delete p;
-	return FALSE;
-    }
-    if ( ( st.st_mode & S_IFMT ) == S_IFDIR ) {
-	delete p;
-	return TRUE;
-    }
-    delete p;
-    return FALSE;
-}
-
+// Is the entry b of the directory a a regular file (not a link to one)?
 static bool isFileByOrgName( const char *a, const char *b )
 {
     char *p = nm_str_bin( a, b );
@@ -199,6 +198,24 @@ static bool isFileByOrgName( const char *a, const char *b )
 	return FALSE;
     }
     if ( ( st.st_mode & S_IFMT ) == S_IFREG ) {
+	delete p;
+	return TRUE;
+    }
+    delete p;
+    return FALSE;
+}
+
+// Is the entry b of the directory a a directory (not a link to one)?
+static bool isDirByOrgName( const char *a, const char *b )
+{
+    char *p = nm_str_bin( a, b );
+    struct stat st;
+    if ( lstat( p, &st ) < 0 ) {
+	printf( "lstat   error   for\t %s\r\n", p );
+	delete p;
+	return FALSE;
+    }
+    if ( ( st.st_mode & S_IFMT ) == S_IFDIR ) {
 	delete p;
 	return TRUE;
     }
@@ -264,36 +281,17 @@ bool QDir::readDirEntries( const QString &nameFilter,
 	if ( !match( filters, fn ) && !(allDirs && fi.isDir()) )
 	     continue;
 
-	// np1501 vendor: org-name based dir/file detection fallback --
-	// an entry whose "<dPath>/<d_name>" path exists as dir/file is
-	// treated as such even when QFileInfo disagrees
-	bool include = FALSE;
-	if ( doDirs ) {
-	    if ( fi.isDir() )
-		include = TRUE;
-	    else {
-		QCString enc1 = QFile::encodeName( dPath );
-		include = isDirByOrgName( enc1.data(), file->d_name );
-	    }
-	}
-	if ( !include && doFiles ) {
-	    if ( fi.isFile() )
-		include = TRUE;
-	    else {
-		QCString enc2 = QFile::encodeName( dPath );
-		include = isFileByOrgName( enc2.data(), file->d_name );
-	    }
-	}
-	if ( !include && doSystem && !fi.isFile() ) {
-	    QCString enc3 = QFile::encodeName( dPath );
-	    if ( !isFileByOrgName( enc3.data(), file->d_name )
-		 && !fi.isDir() ) {
-		QCString enc4 = QFile::encodeName( dPath );
-		include = !isDirByOrgName( enc4.data(), file->d_name );
-	    }
-	}
-
-	if ( include ) {
+	// np1501 vendor: an entry also counts as a directory or file when
+	// lstat() of "<dPath>/<d_name>" says so (names QFile can not decode)
+	if ( (doDirs && (fi.isDir() ||
+			 isDirByOrgName( QFile::encodeName(dPath), file->d_name ))) ||
+	     (doFiles && (fi.isFile() ||
+			  isFileByOrgName( QFile::encodeName(dPath), file->d_name ))) ||
+	     (doSystem &&
+	      (!(fi.isFile() ||
+		 isFileByOrgName( QFile::encodeName(dPath), file->d_name )) &&
+	       !(fi.isDir() ||
+		 isDirByOrgName( QFile::encodeName(dPath), file->d_name )))) ) {
 	    if ( noSymLinks && fi.isSymLink() )
 	        continue;
 	    if ( (filterSpec & RWEMask) != 0 )

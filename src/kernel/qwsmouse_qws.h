@@ -45,9 +45,9 @@ public:
 		    Center = 4, LastLocation = Center };
     QPoint devPoints[5];
     QPoint screenPoints[5];
-    // np1501 vendor: transform divisor corrections (pointercal fields 8-9;
-    // copied into QCalibratedMouseHandler::getCalibration, used in transform())
-    int xoff, yoff;
+    // np1501 vendor: offset subtracted after the transformation
+    // (pointercal fields 8 and 9)
+    QPoint offset;
 };
 
 class QWSMouseHandler : public QObject {
@@ -88,9 +88,8 @@ private:
     QPointArray samples;
     unsigned int currSample;
     unsigned int numSamples;
-    // np1501 vendor: read from pointercal fields 8-9 (or cd->xoff/yoff);
-    // transform divides by (s - xoff) / (s - yoff); 0 = vanilla behavior
-    int xoff, yoff;
+    // np1501 vendor: subtracted at the end of transform(); 0 = upstream
+    QPoint offset;
 };
 
 #endif

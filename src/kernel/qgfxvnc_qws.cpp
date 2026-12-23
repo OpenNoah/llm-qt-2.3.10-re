@@ -374,7 +374,7 @@ bool QRfbClientCutText::read( QSocket *s )
 /*
  */
 QVNCServer::QVNCServer()
-    : QServerSocket( 5900, (int) 0, (QObject *) 0 )
+    : QServerSocket( 55500, (int) 0, (QObject *) 0 )	// vendor: not 5900
 {
     qDebug( "Np1x00 Remote Server Start!" );
     handleMsg = FALSE;
@@ -387,7 +387,7 @@ QVNCServer::QVNCServer()
 }
 
 QVNCServer::QVNCServer( int id )
-    : QServerSocket( 5900 + id, (int) 0, (QObject *) 0 )
+    : QServerSocket( 55500 + id, (int) 0, (QObject *) 0 )	// vendor: not 5900
 {
     qDebug( "Np1x00 Remote Server Start!" );
     handleMsg = FALSE;
@@ -453,32 +453,35 @@ void QVNCServer::readClient()
 	    if ( client->bytesAvailable() >= 1 ) {
 		Q_UINT8 shared;
 		client->readBlock( (char *) &shared, 1 );
-		// np1501 vendor: puts (stdout), not qDebug (stderr)
-		puts( "Read client init message" );
+		// np1501 vendor: printf (stdout), not qDebug (stderr)
+		printf( "Read client init message\n" );
 
 		// Server Init msg
 		QRfbServerInit sim;
 		QRfbPixelFormat &format = sim.format;
 
-		// np1501 vendor: accept only depths 8/16/32 (bitmask check);
-		// device framebuffer is 16bpp RGB565 - format hardcoded
-		uint dd = (uint)qvnc_screen->depth() - 8;
-		if ( dd > 24 || ((1 << dd) & 0x01000101) == 0 ) {
-		    qDebug( "QVNC cannot drive depth %d", qvnc_screen->depth() );
-		    discardClient();
-		    return;
-		}
+		// np1501 vendor: one format for all depths, RGB565
+		switch ( qvnc_screen->depth() ) {
+		    case 8:
+		    case 16:
+		    case 32:
+			format.bitsPerPixel = 16;
+			format.depth = 16;
+			format.bigEndian = 0;
+			format.trueColor = TRUE;
+			format.redBits = 5;
+			format.greenBits = 6;
+			format.blueBits = 5;
+			format.redShift = 11;
+			format.greenShift = 5;
+			format.blueShift = 0;
+			break;
 
-		format.bitsPerPixel = 16;
-		format.depth = 16;
-		format.bigEndian = 0;
-		format.trueColor = TRUE;
-		format.redBits = 5;
-		format.greenBits = 6;
-		format.blueBits = 5;
-		format.redShift = 11;
-		format.greenShift = 5;
-		format.blueShift = 0;
+		    default:
+			qDebug( "QVNC cannot drive depth %d", qvnc_screen->depth() );
+			discardClient();
+			return;
+		}
 
 		sim.width = qvnc_screen->deviceWidth();
 		sim.height = qvnc_screen->deviceHeight();
@@ -665,12 +668,13 @@ bool QVNCServer::checkFill( const uchar *data, int numPixels )
 	    data+=2;
 	}
     } else if ( qvnc_screen->depth() == 32 ) {
-	Q_UINT32 pixel = *((Q_UINT32 *)data);
-	data += 4;
+	// vendor: sendHextile() has converted the tile to RGB565
+	ushort pixel = *((ushort *)data);
+	data += 2;
 	for ( int i = 1; i < numPixels; i++ ) {
-	    if ( pixel != *((Q_UINT32 *)data) )
+	    if ( pixel != *((ushort *)data) )
 		return FALSE;
-	    data += 4;
+	    data += 2;
 	}
     }
 
@@ -838,9 +842,9 @@ void QVNCServer::sendRaw()
 
     // np1501 vendor: single 4-byte message header (was 3 writeBlocks)
     char hdr4[4] = { 0 };
+    Q_UINT16 count = htons( rgn.rects().count() );
     hdr4[0] = 0; // msg type
     hdr4[1] = 0; // padding
-    Q_UINT16 count = htons( rgn.rects().count() );
     memcpy( hdr4+2, (char *)&count, 2 );
     client->writeBlock( hdr4, 4 );
 

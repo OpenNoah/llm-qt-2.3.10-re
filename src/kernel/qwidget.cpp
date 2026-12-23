@@ -41,6 +41,7 @@
 #include "qwidget.h"
 #include "qwidgetlist.h"
 #include "qwidgetintdict.h"
+#include "qvariant.h"	// not used here; matches gcc's declaration numbering
 #include "qptrdict.h"
 #include "qfocusdata.h"
 #include "qpixmap.h"
@@ -54,7 +55,6 @@
 #include "qwsmanager_qws.h"
 #include "qinputcontext_p.h"
 #endif
-
 // NOT REVISED
 /*!
   \class QWidget qwidget.h
@@ -695,10 +695,9 @@ bool qt_modalEditingEnabled = TRUE;
 #endif
 
 QWidget::QWidget( QWidget *parent, const char *name, WFlags f )
-    : QObject( parent, name ), QPaintDevice( QInternal::Widget )
+    : QObject( parent, name ), QPaintDevice( QInternal::Widget ), qt_vendor_reserved( FALSE )
 {
     isWidget = TRUE;				// is a widget
-    qt_vendor_reserved = 0;			// vendor np1500 addition
     winid = 0;					// default attributes
     widget_state = 0;
     widget_flags = f;
@@ -4107,24 +4106,20 @@ bool QWidget::event( QEvent *e )
 			}
 		}
 #endif
-		if ( k->isAccepted() && w->isTopLevel() )
-		    break;
-		if ( !k->isAccepted() && !w->isTopLevel() ) {
-		    w = w->parentWidget();
-		    if ( !w )
+		if ( k->isAccepted() || w->isTopLevel() ) {
+		    if ( w->isTopLevel() && k->isAccepted() )
 			break;
-		    // default to accept. widgets should explicitly ignore if they 
-		    // don't handle the event
-		    k->accept();
-		    continue;
-		}
-		// np1501 vendor: F-key filtering for key events accepted by a
-		// child widget or rejected by a top-level one
-		if ( k->key() == Key_F32 )
-		    return FALSE;
-		if ( k->key() < Key_F1 )
+		    // np1501 vendor: F-key filtering for key events accepted by a
+		    // child widget or rejected by a top-level one
+		    if ( k->key() == Key_F32 ||
+			 (k->key() >= Key_F1 && k->key() <= Key_F20) )
+			return FALSE;
 		    break;
-		return k->key() >= Key_F21;
+		}
+		w = w->parentWidget();
+		// default to accept. widgets should explicitly ignore if they 
+		// don't handle the event
+		k->accept();
 	    }
 #ifdef QT_KEYPAD_MODE
 	    // available on all modes

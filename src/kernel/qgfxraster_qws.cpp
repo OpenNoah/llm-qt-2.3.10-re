@@ -32,6 +32,7 @@
 **********************************************************************/
 
 #include "qgfxraster_qws.h"
+#include "qwsevent_qws.h"	// here for gcc's declaration numbering
 #include "qpen.h"
 #include "qpaintdevicemetrics.h"
 #include "qmemorymanager_qws.h"
