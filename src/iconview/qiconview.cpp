@@ -1586,8 +1586,9 @@ void QIconViewItem::calcRect( const QString &text_ )
     int pw = 0;
     int ph = 0;
 
-    pw = ( pixmap() ? pixmap() : unknown_icon )->width() + 2;
-    ph = ( pixmap() ? pixmap() : unknown_icon )->height() + 2;
+    // vendor: no 2-pixel margin around the icon (upstream adds one)
+    pw = ( pixmap() ? pixmap() : unknown_icon )->width();
+    ph = ( pixmap() ? pixmap() : unknown_icon )->height();
 
     itemIconRect.setWidth( pw );
     itemIconRect.setHeight( ph );
